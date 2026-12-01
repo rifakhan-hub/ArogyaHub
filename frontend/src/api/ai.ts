@@ -23,6 +23,11 @@ export async function analyseScan(reportId: string) {
   return res.data;
 }
 
+export async function loadScanPreview(reportId: string) {
+  const res = await api.get<Blob>(`/reports/${reportId}/dicom/preview`, { responseType: "blob" });
+  return URL.createObjectURL(res.data);
+}
+
 export async function reviewSuggestion(id: string, decision: "accept" | "reject") {
   const res = await api.post<AiSuggestion>(`/ai/suggestions/${id}/${decision}`);
   return res.data;

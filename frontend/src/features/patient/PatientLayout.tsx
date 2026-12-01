@@ -1,9 +1,17 @@
-import { CalendarCheck, FileText, LayoutDashboard, Search, UserRound } from "lucide-react";
+import {
+  CalendarCheck,
+  FileText,
+  LayoutDashboard,
+  MessageSquare,
+  Search,
+  UserRound,
+} from "lucide-react";
 import { SidebarLayout } from "@/features/portal/SidebarLayout";
 
 const LINKS = [
   { to: "/patient", label: "Home", icon: LayoutDashboard, end: true },
   { to: "/patient/appointments", label: "Appointments", icon: CalendarCheck },
+  { to: "/patient/messages", label: "Messages", icon: MessageSquare },
   { to: "/patient/reports", label: "Reports", icon: FileText },
   { to: "/patient/doctors", label: "Find a doctor", icon: Search },
   { to: "/patient/profile", label: "Profile", icon: UserRound },

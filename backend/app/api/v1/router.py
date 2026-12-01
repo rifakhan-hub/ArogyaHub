@@ -10,6 +10,7 @@ from app.api.v1 import (
     doctors,
     documents,
     me,
+    messages,
     patients,
     reports,
 )
@@ -28,6 +29,7 @@ for module in (
     appointments,
     consultations,
     reports,
+    messages,
     ai,
     dicom,
     admin_doctors,

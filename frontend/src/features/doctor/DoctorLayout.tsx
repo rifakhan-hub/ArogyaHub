@@ -1,4 +1,11 @@
-import { CalendarDays, ClipboardList, FileText, LayoutDashboard, UserRound } from "lucide-react";
+import {
+  CalendarDays,
+  ClipboardList,
+  FileText,
+  LayoutDashboard,
+  MessageSquare,
+  UserRound,
+} from "lucide-react";
 import { useOutletContext } from "react-router";
 import type { Doctor } from "@/api/types";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
@@ -19,6 +26,7 @@ const LINKS = [
   { to: "/doctor", label: "Home", icon: LayoutDashboard, end: true },
   { to: "/doctor/schedule", label: "Schedule", icon: CalendarDays },
   { to: "/doctor/appointments", label: "Appointments", icon: ClipboardList },
+  { to: "/doctor/messages", label: "Messages", icon: MessageSquare },
   { to: "/doctor/reports", label: "Patient reports", icon: FileText },
   { to: "/doctor/profile", label: "Profile", icon: UserRound },
 ];

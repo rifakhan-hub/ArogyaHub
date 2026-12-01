@@ -6,6 +6,7 @@ from app.models.consultation import Consultation, ConsultationMedicine, Consulta
 from app.models.dicom import DicomInstance, DicomSeries, DicomStudy
 from app.models.doctor import Doctor, VerificationStatus
 from app.models.document import DoctorDocument, DocumentType
+from app.models.message import Message
 from app.models.patient import Patient
 from app.models.report import Report, ReportShare, ReportType
 from app.models.user import Role, User
@@ -26,6 +27,7 @@ __all__ = [
     "Doctor",
     "DoctorDocument",
     "DocumentType",
+    "Message",
     "Patient",
     "Report",
     "ReportShare",

@@ -258,3 +258,23 @@ export interface DicomStudy {
   series_count: number;
   instance_count: number;
 }
+
+export interface Contact {
+  id: string;
+  name: string;
+  detail: string | null;
+  last_message: string | null;
+  last_sender: "patient" | "doctor" | null;
+  last_at: string | null;
+  unread: number;
+  attended: boolean;
+  last_visit: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  sender: "patient" | "doctor";
+  body: string;
+  created_at: string;
+  read: boolean;
+}

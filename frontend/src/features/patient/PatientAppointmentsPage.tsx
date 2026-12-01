@@ -1,4 +1,4 @@
-import { CalendarX, Video } from "lucide-react";
+import { CalendarX, MessageSquare, Video } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -133,6 +133,13 @@ function AppointmentRow({
       </div>
       <div className="flex items-center gap-3">
         <AppointmentBadge status={appointment.status} />
+        <Link
+          to={`/patient/messages?with=${appointment.doctor_id}`}
+          className={buttonClass("outline", "sm")}
+          aria-label={`Message ${appointment.doctor_name}`}
+        >
+          <MessageSquare aria-hidden /> Message
+        </Link>
         {children}
       </div>
     </Card>
