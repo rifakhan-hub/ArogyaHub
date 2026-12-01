@@ -1,6 +1,6 @@
 # AarogyaHub database diagram
 
-All 17 tables and how they connect. GitHub and VS Code (with a Mermaid extension) draw this as a picture.
+All 18 tables and how they connect. GitHub and VS Code (with a Mermaid extension) draw this as a picture.
 
 ```mermaid
 erDiagram
@@ -25,6 +25,8 @@ erDiagram
     doctors ||--o{ ai_suggestions : "reviews"
     appointments |o--o{ ai_suggestions : "prescription drafts"
     reports |o--o{ ai_suggestions : "scan findings"
+    users ||--o{ messages : "chats (patient)"
+    doctors ||--o{ messages : "chats"
 
     users {
         int id PK
@@ -190,6 +192,16 @@ erDiagram
         string zip_entry "nullable"
     }
 
+    messages {
+        int id PK
+        int patient_id FK
+        int doctor_id FK
+        string sender "patient, doctor"
+        text body
+        datetime created_at
+        datetime read_at "nullable"
+    }
+
     ai_suggestions {
         int id PK
         enum kind "prescription, scan"
@@ -226,6 +238,8 @@ erDiagram
 | reports | dicom_studies | one to zero-or-one | `dicom_studies.report_id` (unique) |
 | dicom_studies | dicom_series | one to many | `dicom_series.study_id` |
 | dicom_series | dicom_instances | one to many | `dicom_instances.series_id` |
+| users (patient) | messages | one to many | `messages.patient_id` |
+| doctors | messages | one to many | `messages.doctor_id` |
 
 `report_shares` links `reports` and `doctors` many to many: one report can be shared with many doctors, and a doctor can see reports from many patients.
 

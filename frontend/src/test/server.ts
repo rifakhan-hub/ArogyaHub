@@ -4,6 +4,8 @@ import type {
   AiSuggestion,
   Appointment,
   AvailabilityBlock,
+  ChatMessage,
+  Contact,
   ConsultationReport,
   Doctor,
   DoctorDocument,
@@ -67,6 +69,7 @@ export let reports: Report[] = [];
 export let documents: DoctorDocument[] = [];
 export let consultationReports: Record<string, ConsultationReport> = {};
 export let aiSuggestions: AiSuggestion[] = [];
+export let chats: Record<string, ChatMessage[]> = {};
 let sessionUserId: string | null = null;
 let nextId = 100;
 
@@ -167,6 +170,7 @@ export function resetData() {
     },
   ];
   documents = [];
+  chats = {};
   sessionUserId = null;
 }
 
@@ -218,7 +222,71 @@ function addSuggestion(kind: AiSuggestion["kind"], content: AiSuggestion["conten
   return suggestion;
 }
 
+export const chatKey = (patientId: string, doctorId: string) => `${patientId}-${doctorId}`;
+
+function pairFor(request: Request, contactId: string) {
+  const user = signedInUser(request);
+  const found = mine(request).find((a) =>
+    user?.role === "patient" ? a.doctor_id === contactId : a.patient_id === contactId,
+  );
+  return found ? chatKey(found.patient_id, found.doctor_id) : null;
+}
+
 export const handlers = [
+  http.get(`${API}/messages/contacts`, ({ request }) => {
+    const user = signedInUser(request)!;
+    const side = user.role === "patient" ? "patient" : "doctor";
+    const contacts = new Map<string, Contact>();
+    for (const a of mine(request)) {
+      const id = side === "patient" ? a.doctor_id : a.patient_id;
+      const thread = chats[chatKey(a.patient_id, a.doctor_id)] ?? [];
+      const last = thread.at(-1);
+      const known = contacts.get(id);
+      contacts.set(id, {
+        id,
+        name: side === "patient" ? a.doctor_name : a.patient_name,
+        detail: side === "patient" ? a.specialization : null,
+        last_message: last?.body ?? null,
+        last_sender: last?.sender ?? null,
+        last_at: last?.created_at ?? null,
+        unread: thread.filter((m) => m.sender !== side && !m.read).length,
+        attended: (known?.attended ?? false) || a.status === "completed",
+        last_visit: known && known.last_visit > a.start_time ? known.last_visit : a.start_time,
+      });
+    }
+    return HttpResponse.json([...contacts.values()]);
+  }),
+
+  http.get(`${API}/messages/:id`, ({ request, params }) => {
+    const user = signedInUser(request)!;
+    const side = user.role === "patient" ? "patient" : "doctor";
+    const key = pairFor(request, String(params.id));
+    if (!key)
+      return fail(404, "NOT_FOUND", "You can only message people you have an appointment with.");
+    const thread = chats[key] ?? [];
+    thread.forEach((m) => {
+      if (m.sender !== side) m.read = true;
+    });
+    return HttpResponse.json(thread);
+  }),
+
+  http.post(`${API}/messages/:id`, async ({ request, params }) => {
+    const user = signedInUser(request)!;
+    const key = pairFor(request, String(params.id));
+    if (!key)
+      return fail(404, "NOT_FOUND", "You can only message people you have an appointment with.");
+    const { body } = (await request.json()) as { body: string };
+    const message: ChatMessage = {
+      id: newId(),
+      sender: user.role === "patient" ? "patient" : "doctor",
+      body: body.trim(),
+      created_at: new Date().toISOString(),
+      read: false,
+    };
+    chats[key] = [...(chats[key] ?? []), message];
+    return HttpResponse.json(message, { status: 201 });
+  }),
+
   http.post(`${API}/ai/chat`, () =>
     HttpResponse.json({
       reply: "A skin specialist can help with an itchy rash.",

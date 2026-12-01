@@ -20,6 +20,7 @@ FastAPI + MySQL. It has sign-up and login for patients and doctors, doctor profi
 | `report_shares` | Which doctors a patient has shared each report with |
 | `dicom_studies` | The scan inside a DICOM report: study UID, date, description, modality, body part, counts |
 | `dicom_series` | Each series in a scan: series UID, number, modality, description, image count |
+| `messages` | Chat messages between a patient and a doctor: who sent it, the text, when, and when it was read |
 | `ai_suggestions` | AI prescription drafts and scan findings: kind, status (pending, accepted, rejected), the doctor, the appointment or scan, the AI's answer, the model |
 | `dicom_instances` | Each image in a series: SOP UID, number, size in pixels, and its name inside the zip |
 
@@ -74,6 +75,9 @@ All routes start with `/api/v1`.
 | `POST /reports/{id}/dicom/ai` | a doctor the scan is shared with | AI findings for the scan (pending) |
 | `GET /reports/{id}/dicom/ai` | owner, or a doctor it's shared with | Scan AI findings: the doctor's own, or only accepted ones for the patient |
 | `POST /ai/suggestions/{id}/accept`, `/reject` | the doctor who asked | Accept or reject an AI suggestion |
+| `GET /messages/contacts` | patient, approved doctor | The people you can message, with last message, unread count, attended and last visit |
+| `GET /messages/{contact_id}` | patient, approved doctor | The conversation, oldest first; marks the other side's messages read |
+| `POST /messages/{contact_id}` | patient, approved doctor | Send a message (`contact_id` is the doctor's id for a patient, the patient's id for a doctor) |
 | `GET /admin/doctors` | admin | Doctors, filtered by status and search |
 | `GET /admin/doctors/{id}` | admin | One doctor |
 | `POST /admin/doctors/{id}/verify` | admin | Approve, or reject with a reason |
@@ -346,6 +350,19 @@ flowchart LR
 
 **Turning it on:** get a key from Google AI Studio, add `GEMINI_API_KEY=...` to `backend/.env` (and `GEMINI_MODEL` if you want a different model), then restart the backend. On Google's free tier, prompts may be used to improve Google's products, so use a paid key (or Vertex AI) before real patient data goes through it.
 
+## How messages work
+
+Patients and doctors can chat from **Messages** in their portals.
+
+- **Who can chat:** a patient and a doctor can message each other once they have at least one appointment together (any status). Either side can write first. The server checks this on every request, so nobody else can read or send in that conversation (`NOT_FOUND`).
+- **Patient:** sees every doctor they have booked, with the doctor's name, speciality, last message and unread count. **Message** on each appointment opens that chat (`/patient/messages?with=<doctor id>`).
+- **Doctor:** has two tabs:
+  - **Chats:** patients with messages, newest first, with unread counts.
+  - **Attended:** every patient who had a completed appointment, with the last visit date. The doctor can start a chat from there.
+- **Read and unread:** opening a chat marks the other person's messages as read; your own read messages show **Seen**.
+- **Updates:** the open chat and the list check for new messages every 5 seconds while the page is open.
+- Messages are 1 to 2000 characters. A chat shows the latest 200.
+
 ## How scans work
 
 1. A patient uploads a `.dcm` file, or a `.zip` of `.dcm` files, as a report.
@@ -396,6 +413,7 @@ backend/
       report.py              reports and report_shares tables
       dicom.py               dicom_studies, dicom_series and dicom_instances tables
       admin.py               admins table
+      message.py             messages table
     schemas/
       auth.py                register, login, token shapes
       doctor.py              doctor sign-up, profile, review shapes
@@ -415,6 +433,7 @@ backend/
         appointments.py      book, list, cancel, no-show
         consultations.py     start, end, consultation report
         reports.py           patient reports and sharing
+        messages.py          contacts, read and send messages
         dicom.py             scan study, series and image download
         admin/
           doctors.py         list, detail, approve or reject
@@ -427,6 +446,7 @@ backend/
       dicom.py               reads DICOM headers from a .dcm or .zip, and turns an image into a PNG for AI
       gemini.py              calls the Gemini API and returns JSON
       ai.py                  the chat, prescription and scan prompts
+      messages.py            who can message whom, the contact list, reading a conversation
       calls.py               who may join a call, and passing WebRTC messages between the two browsers
   scripts/
     seed_users.py            creates the tables, sample users, and any missing doctor, patient and admin profiles
