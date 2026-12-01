@@ -6,6 +6,7 @@ import {
   Search,
   UserRound,
 } from "lucide-react";
+import { MessagesWidget } from "@/features/portal/MessagesWidget";
 import { SidebarLayout } from "@/features/portal/SidebarLayout";
 
 const LINKS = [
@@ -18,5 +19,10 @@ const LINKS = [
 ];
 
 export function PatientLayout() {
-  return <SidebarLayout title="Patient portal" links={LINKS} context={null} />;
+  return (
+    <>
+      <SidebarLayout title="Patient portal" links={LINKS} context={null} />
+      <MessagesWidget me="patient" page="/patient/messages" />
+    </>
+  );
 }
