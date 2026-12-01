@@ -1,4 +1,4 @@
-import { MessageSquare, Send } from "lucide-react";
+import { ArrowLeft, MessageSquare, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ApiError } from "@/api/client";
@@ -16,7 +16,7 @@ import { formatDay, formatRelativeDay, formatTime, todayIST } from "@/lib/dates"
 
 const REFRESH_MS = 5000;
 
-type Side = "patient" | "doctor";
+export type Side = "patient" | "doctor";
 
 export function usePolling(reload: () => void) {
   useEffect(() => {
@@ -83,7 +83,7 @@ export function MessagesView({
   );
 }
 
-function ContactButton({
+export function ContactButton({
   me,
   contact,
   active,
@@ -141,14 +141,16 @@ function ContactButton({
   );
 }
 
-function ChatPanel({
+export function ChatPanel({
   me,
   contact,
   onChange,
+  onBack,
 }: {
   me: Side;
   contact: Contact;
   onChange: () => void;
+  onBack?: () => void;
 }) {
   const { data: messages, error, reload } = useApi<ChatMessage[]>(`/messages/${contact.id}`);
   const [text, setText] = useState("");
@@ -181,10 +183,20 @@ function ChatPanel({
   return (
     <section aria-label={`Chat with ${contact.name}`} className="flex min-h-0 flex-col">
       <header className="border-border flex items-center gap-3 border-b px-5 py-3">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to conversations"
+            className="text-subtle hover:bg-surface-muted hover:text-text -ml-2 inline-flex size-8 items-center justify-center rounded-md"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+          </button>
+        )}
         <Avatar name={contact.name} />
-        <div>
-          <h2 className="text-body font-semibold">{contact.name}</h2>
-          {contact.detail && <p className="text-caption text-muted">{contact.detail}</p>}
+        <div className="min-w-0">
+          <h2 className="text-body truncate font-semibold">{contact.name}</h2>
+          {contact.detail && <p className="text-caption text-muted truncate">{contact.detail}</p>}
         </div>
       </header>
 

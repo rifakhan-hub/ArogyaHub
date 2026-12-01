@@ -10,6 +10,7 @@ import { useOutletContext } from "react-router";
 import type { Doctor } from "@/api/types";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Spinner } from "@/components/ui/Spinner";
+import { MessagesWidget } from "@/features/portal/MessagesWidget";
 import { SidebarLayout } from "@/features/portal/SidebarLayout";
 import { useApi } from "@/hooks/useApi";
 import { DoctorStatusScreen } from "./DoctorStatusScreen";
@@ -47,5 +48,10 @@ export function DoctorLayout() {
   if (profile.verification_status !== "verified")
     return <DoctorStatusScreen doctor={profile} onUpdated={reload} />;
 
-  return <SidebarLayout title="Doctor portal" links={LINKS} context={{ profile }} />;
+  return (
+    <>
+      <SidebarLayout title="Doctor portal" links={LINKS} context={{ profile }} />
+      <MessagesWidget me="doctor" page="/doctor/messages" />
+    </>
+  );
 }

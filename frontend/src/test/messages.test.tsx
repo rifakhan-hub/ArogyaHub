@@ -87,3 +87,57 @@ describe("doctor messages", () => {
     expect(await chat.findByText("How are you feeling?")).toBeInTheDocument();
   });
 });
+
+describe("floating messages button", () => {
+  it("shows unread messages and lets the patient reply from the dashboard", async () => {
+    chats[PRIYA_AND_MEHTA] = [
+      {
+        id: "600",
+        sender: "doctor",
+        body: "How is the rash today?",
+        created_at: new Date().toISOString(),
+        read: false,
+      },
+    ];
+    signInAs("patient");
+    const user = userEvent.setup();
+    renderApp("/patient");
+
+    await user.click(await screen.findByRole("button", { name: "Open messages" }));
+    const widget = within(screen.getByRole("dialog", { name: "Messages" }));
+    expect(await widget.findByLabelText("1 unread")).toBeInTheDocument();
+    await user.click(widget.getByText("Dr. Anjali Mehta"));
+
+    const chat = within(await widget.findByRole("region", { name: "Chat with Dr. Anjali Mehta" }));
+    expect(await chat.findByText("How is the rash today?")).toBeInTheDocument();
+    await user.type(chat.getByLabelText("Message"), "Much better, thank you{Enter}");
+    expect(await chat.findByText("Much better, thank you")).toBeInTheDocument();
+
+    await user.click(chat.getByRole("button", { name: "Back to conversations" }));
+    expect(await widget.findByText("You: Much better, thank you")).toBeInTheDocument();
+  });
+
+  it("shows the unread count on the doctor's button", async () => {
+    chats[PRIYA_AND_MEHTA] = [
+      {
+        id: "700",
+        sender: "patient",
+        body: "Thank you doctor",
+        created_at: new Date().toISOString(),
+        read: false,
+      },
+    ];
+    signInAs("doctor");
+    renderApp("/doctor");
+
+    expect(await screen.findByLabelText("1 unread messages")).toBeInTheDocument();
+  });
+
+  it("is hidden on the messages page", async () => {
+    signInAs("patient");
+    renderApp("/patient/messages");
+
+    await screen.findByRole("heading", { name: "Messages" });
+    expect(screen.queryByRole("button", { name: "Open messages" })).not.toBeInTheDocument();
+  });
+});
