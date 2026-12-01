@@ -1,5 +1,6 @@
 import { FileText, ImageIcon, type LucideIcon, ScanLine, Trash2, Upload, X } from "lucide-react";
 import { useState } from "react";
+import { ScanPanel } from "@/features/portal/ScanPanel";
 import { toast } from "sonner";
 import type { ApiError } from "@/api/client";
 import { openFile } from "@/api/files";
@@ -43,7 +44,9 @@ export default function ReportsPage() {
   const [filter, setFilter] = useState<ReportType | "">("");
   const [uploading, setUploading] = useState(false);
 
-  const myDoctors = [...new Map((appointments.data ?? []).map((a) => [a.doctor_id, a.doctor_name])).entries()];
+  const myDoctors = [
+    ...new Map((appointments.data ?? []).map((a) => [a.doctor_id, a.doctor_name])).entries(),
+  ];
 
   async function handleFiles(files: FileList | null) {
     setUploading(true);
@@ -66,7 +69,13 @@ export default function ReportsPage() {
         title="Reports"
         description="Your reports and scans in one place. Share them so your doctor can see them before the call."
         actions={
-          <label className={cn(buttonClass("primary", "md"), "cursor-pointer", uploading && "opacity-60")}>
+          <label
+            className={cn(
+              buttonClass("primary", "md"),
+              "cursor-pointer",
+              uploading && "opacity-60",
+            )}
+          >
             <Upload aria-hidden />
             {uploading ? "Uploading…" : "Upload report"}
             <input
@@ -92,7 +101,7 @@ export default function ReportsPage() {
             aria-pressed={filter === f.value}
             onClick={() => setFilter(f.value)}
             className={cn(
-              "rounded-full border px-4 py-1.5 text-small font-medium transition-colors",
+              "text-small rounded-full border px-4 py-1.5 font-medium transition-colors",
               filter === f.value
                 ? "border-primary bg-primary text-on-primary"
                 : "border-border-strong text-muted hover:bg-surface-muted",
@@ -105,7 +114,11 @@ export default function ReportsPage() {
 
       {shown.length === 0 ? (
         <Card>
-          <EmptyState icon={FileText} title="No reports here yet" body="Upload a PDF, a photo or a scan." />
+          <EmptyState
+            icon={FileText}
+            title="No reports here yet"
+            body="Upload a PDF, a photo or a scan."
+          />
         </Card>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -122,13 +135,19 @@ function ReportRow({ report, doctors }: { report: Report; doctors: [string, stri
   const Icon = ICONS[report.report_type];
   const sharedIds = report.shared_with.map((s) => s.doctor_id);
   const options = doctors.filter(([id]) => !sharedIds.includes(id));
+  const [scanOpen, setScanOpen] = useState(false);
 
   return (
     <li>
+      <ScanPanel
+        scan={scanOpen ? report : null}
+        isDoctor={false}
+        onClose={() => setScanOpen(false)}
+      />
       <Card className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+            <span className="bg-primary-soft text-primary flex size-11 shrink-0 items-center justify-center rounded-lg">
               <Icon className="size-5" aria-hidden />
             </span>
             <div className="min-w-0">
@@ -140,7 +159,16 @@ function ReportRow({ report, doctors }: { report: Report; doctors: [string, stri
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => openFile(`/reports/${report.id}/file`)}>
+            {report.report_type === "dicom" && (
+              <Button variant="secondary" size="sm" onClick={() => setScanOpen(true)}>
+                Scan details
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => openFile(`/reports/${report.id}/file`)}
+            >
               Open
             </Button>
             <Button
@@ -154,16 +182,24 @@ function ReportRow({ report, doctors }: { report: Report; doctors: [string, stri
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 text-small">
+        <div className="border-border text-small flex flex-wrap items-center gap-2 border-t pt-3">
           <span className="text-muted">Shared with:</span>
           {report.shared_with.length === 0 && <span className="text-muted">nobody</span>}
           {report.shared_with.map((s) => (
-            <span key={s.doctor_id} className="flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-success">
+            <span
+              key={s.doctor_id}
+              className="bg-success-soft text-success flex items-center gap-1 rounded-full px-2.5 py-0.5"
+            >
               {s.doctor_name}
               <button
                 type="button"
                 aria-label={`Stop sharing with ${s.doctor_name}`}
-                onClick={() => attempt(() => stopSharingReport(report.id, s.doctor_id), `Stopped sharing with ${s.doctor_name}`)}
+                onClick={() =>
+                  attempt(
+                    () => stopSharingReport(report.id, s.doctor_id),
+                    `Stopped sharing with ${s.doctor_name}`,
+                  )
+                }
               >
                 <X className="size-3.5" aria-hidden />
               </button>
@@ -178,7 +214,10 @@ function ReportRow({ report, doctors }: { report: Report; doctors: [string, stri
                 const name = doctors.find(([id]) => id === doctorId)?.[1];
                 attempt(() => shareReport(report.id, doctorId), `Shared with ${name}`);
               }}
-              options={[{ value: "", label: "Share with a doctor…" }, ...options.map(([id, name]) => ({ value: id, label: name }))]}
+              options={[
+                { value: "", label: "Share with a doctor…" },
+                ...options.map(([id, name]) => ({ value: id, label: name })),
+              ]}
               className="w-60"
             />
           )}

@@ -26,16 +26,18 @@ const LINKS = [
 export function DoctorLayout() {
   const { data: profile, error, reload } = useApi<Doctor>("/doctors/me");
 
-  if (error?.code === "NO_DOCTOR_PROFILE") return <DoctorStatusScreen doctor={null} onUpdated={reload} />;
+  if (error?.code === "NO_DOCTOR_PROFILE")
+    return <DoctorStatusScreen doctor={null} onUpdated={reload} />;
   if (error) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-bg">
+      <div className="flex min-h-dvh items-center justify-center">
         <ErrorMessage error={error} onRetry={reload} />
       </div>
     );
   }
   if (!profile) return <Spinner fullScreen />;
-  if (profile.verification_status !== "verified") return <DoctorStatusScreen doctor={profile} onUpdated={reload} />;
+  if (profile.verification_status !== "verified")
+    return <DoctorStatusScreen doctor={profile} onUpdated={reload} />;
 
   return <SidebarLayout title="Doctor portal" links={LINKS} context={{ profile }} />;
 }

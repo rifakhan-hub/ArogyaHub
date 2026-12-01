@@ -115,7 +115,7 @@ export default function ConsultationPage() {
   }
 
   return (
-    <div className="bg-bg text-text flex min-h-dvh flex-col lg:h-dvh">
+    <div className="text-text flex min-h-dvh flex-col lg:h-dvh">
       <title>Consultation · AarogyaHub</title>
       <header className="border-border bg-surface flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <div className="flex items-center gap-3">

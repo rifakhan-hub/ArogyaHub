@@ -215,3 +215,46 @@ export interface AppointmentDetail {
 }
 
 export type AppointmentSummary = Record<AppointmentStatus | "total", number>;
+
+export interface ChatReply {
+  reply: string;
+  urgent: boolean;
+  specialization: string | null;
+  doctors: DoctorCard[];
+}
+
+export interface PrescriptionDraft {
+  medicines: Medicine[];
+  advice: string;
+  follow_up_days: number | null;
+  warnings: string[];
+}
+
+export interface ScanFindings {
+  findings: string[];
+  impression: string;
+  confidence: "low" | "medium" | "high";
+  limitations: string;
+}
+
+export interface AiSuggestion<T = PrescriptionDraft | ScanFindings> {
+  id: string;
+  kind: "prescription" | "scan";
+  status: "pending" | "accepted" | "rejected";
+  content: T;
+  model: string;
+  doctor_name: string;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+export interface DicomStudy {
+  report_id: string;
+  study_uid: string;
+  study_date: string | null;
+  description: string | null;
+  modality: string | null;
+  body_part: string | null;
+  series_count: number;
+  instance_count: number;
+}

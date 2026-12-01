@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import type {
+  AiSuggestion,
   Appointment,
   AvailabilityBlock,
   ConsultationReport,
@@ -65,6 +66,7 @@ export let blocks: AvailabilityBlock[] = [];
 export let reports: Report[] = [];
 export let documents: DoctorDocument[] = [];
 export let consultationReports: Record<string, ConsultationReport> = {};
+export let aiSuggestions: AiSuggestion[] = [];
 let sessionUserId: string | null = null;
 let nextId = 100;
 
@@ -109,6 +111,7 @@ function makeAppointment(
 }
 
 export function resetData() {
+  aiSuggestions = [];
   users = [
     makeUser("1", "Admin", "admin@aarogyahub.in", "admin"),
     makeUser("2", "Priya Sharma", "priya@example.com", "patient"),
@@ -200,7 +203,89 @@ const page = <T>(items: T[]) => ({ items, total: items.length, page: 1, page_siz
 const EMPTY_HEALTH = { date_of_birth: null, gender: null, blood_group: null, allergies: null };
 const patientOut = (user: User): Patient => ({ ...user, ...EMPTY_HEALTH, ...health[user.id] });
 
+function addSuggestion(kind: AiSuggestion["kind"], content: AiSuggestion["content"]) {
+  const suggestion: AiSuggestion = {
+    id: newId(),
+    kind,
+    status: "pending",
+    content,
+    model: "gemini-2.5-flash",
+    doctor_name: "Dr. Anjali Mehta",
+    created_at: new Date().toISOString(),
+    reviewed_at: null,
+  };
+  aiSuggestions.push(suggestion);
+  return suggestion;
+}
+
 export const handlers = [
+  http.post(`${API}/ai/chat`, () =>
+    HttpResponse.json({
+      reply: "A skin specialist can help with an itchy rash.",
+      urgent: false,
+      specialization: "Dermatology",
+      doctors: doctors
+        .filter((d) => d.verification_status === "verified")
+        .map((d) => ({ ...d, next_slot: new Date(Date.now() + 90 * 60_000).toISOString() })),
+    }),
+  ),
+
+  http.post(`${API}/appointments/:id/consultation/ai/prescription`, () =>
+    HttpResponse.json(
+      addSuggestion("prescription", {
+        medicines: [
+          {
+            name: "Cetirizine",
+            dose: "10 mg",
+            frequency: "At night",
+            days: 5,
+            notes: "After food",
+          },
+        ],
+        advice: "Avoid the new soap",
+        follow_up_days: 7,
+        warnings: ["Can cause drowsiness"],
+      }),
+    ),
+  ),
+
+  http.get(`${API}/reports/:id/dicom`, ({ params }) =>
+    HttpResponse.json({
+      report_id: params.id,
+      study_uid: "1.2.3",
+      study_date: "2026-01-10",
+      description: "CT Chest",
+      modality: "CT",
+      body_part: "CHEST",
+      series_count: 1,
+      instance_count: 3,
+    }),
+  ),
+
+  http.post(`${API}/reports/:id/dicom/ai`, () =>
+    HttpResponse.json(
+      addSuggestion("scan", {
+        findings: ["No obvious abnormality"],
+        impression: "Normal chest CT image",
+        confidence: "medium",
+        limitations: "Single image only",
+      }),
+    ),
+  ),
+
+  http.get(`${API}/reports/:id/dicom/ai`, () => {
+    const scans = aiSuggestions.filter((s) => s.kind === "scan");
+    const patient = sessionUserId === "2";
+    return HttpResponse.json(patient ? scans.filter((s) => s.status === "accepted") : scans);
+  }),
+
+  http.post(`${API}/ai/suggestions/:id/:decision`, ({ params }) => {
+    const suggestion = aiSuggestions.find((s) => s.id === params.id)!;
+    suggestion.status = params.decision === "accept" ? "accepted" : "rejected";
+    suggestion.reviewed_at = new Date().toISOString();
+    return HttpResponse.json(suggestion);
+  }),
+
   http.post(`${API}/auth/login`, async ({ request }) => {
     const body = (await request.json()) as { email: string; password: string };
     const user = users.find((u) => u.email === body.email.toLowerCase());

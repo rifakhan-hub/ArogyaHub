@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    ai,
     appointments,
     auth,
     availability,
@@ -27,6 +28,7 @@ for module in (
     appointments,
     consultations,
     reports,
+    ai,
     dicom,
     admin_doctors,
     admin_patients,

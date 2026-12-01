@@ -1,6 +1,6 @@
 import { LogOut, Menu } from "lucide-react";
 import { Suspense, useState } from "react";
-import { Link, Outlet, useNavigate } from "react-router";
+import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { LogoMark } from "@/components/ui/Logo";
@@ -13,6 +13,7 @@ import { Sidebar } from "./Sidebar";
 export function AdminLayout() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
   async function handleLogOut() {
@@ -24,22 +25,33 @@ export function AdminLayout() {
     <div className="flex min-h-dvh">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-surface focus:px-4 focus:py-2"
+        className="focus:bg-surface sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:rounded-md focus:px-4 focus:py-2"
       >
         Skip to main content
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-nav-border lg:block">
+      <aside className="border-nav-border sticky top-0 hidden h-dvh w-60 shrink-0 border-r lg:block">
         <Sidebar />
       </aside>
 
-      <Modal open={menuOpen} onClose={() => setMenuOpen(false)} label="Main navigation" position="left">
+      <Modal
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        label="Main navigation"
+        position="left"
+      >
         {menuOpen && <Sidebar onNavigate={() => setMenuOpen(false)} />}
       </Modal>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-bg/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMenuOpen(true)} aria-label="Open menu">
+        <header className="border-border bg-bg/90 sticky top-0 z-30 flex h-16 items-center gap-2 border-b px-4 backdrop-blur-md sm:px-6 lg:px-8">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+          >
             <Menu className="size-5" aria-hidden />
           </Button>
           <Link to="/admin" className="lg:hidden" aria-label="AarogyaHub admin, overview">
@@ -51,7 +63,9 @@ export function AdminLayout() {
             {user && (
               <span className="flex items-center gap-2 pl-1">
                 <Avatar name={user.name} size="sm" />
-                <span className="hidden text-small font-medium text-text md:inline">{user.name}</span>
+                <span className="text-small text-text hidden font-medium md:inline">
+                  {user.name}
+                </span>
               </span>
             )}
             <Button variant="ghost" size="sm" onClick={handleLogOut}>
@@ -61,7 +75,11 @@ export function AdminLayout() {
           </div>
         </header>
 
-        <main id="main" className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main
+          id="main"
+          key={pathname}
+          className="animate-page mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+        >
           <Suspense fallback={<Spinner />}>
             <Outlet />
           </Suspense>

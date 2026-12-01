@@ -29,7 +29,7 @@ export default function HomePage() {
   }
 
   return (
-    <div id="top" className="bg-bg text-text min-h-dvh">
+    <div id="top" className="text-text min-h-dvh">
       <title>AarogyaHub · See a verified doctor online</title>
       <a
         href="#main"

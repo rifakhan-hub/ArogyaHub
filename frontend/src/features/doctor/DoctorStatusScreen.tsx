@@ -24,13 +24,19 @@ import {
   validateProfessional,
 } from "./profileForm";
 
-export function DoctorStatusScreen({ doctor, onUpdated }: { doctor: Doctor | null; onUpdated: () => void }) {
+export function DoctorStatusScreen({
+  doctor,
+  onUpdated,
+}: {
+  doctor: Doctor | null;
+  onUpdated: () => void;
+}) {
   const rejected = doctor?.verification_status === "rejected";
 
   return (
-    <div className="min-h-dvh bg-bg text-text">
+    <div className="text-text min-h-dvh">
       <title>Profile under review · AarogyaHub</title>
-      <header className="border-b border-border bg-surface">
+      <header className="border-border bg-surface border-b">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-8">
           <Link to="/" aria-label="AarogyaHub home">
             <Logo onDark={false} subtitle="Doctor portal" />
@@ -49,12 +55,13 @@ export function DoctorStatusScreen({ doctor, onUpdated }: { doctor: Doctor | nul
         {doctor === null ? (
           <>
             <Card className="flex flex-col gap-4 p-8">
-              <span className="flex size-12 items-center justify-center rounded-lg bg-primary-soft text-primary">
+              <span className="bg-primary-soft text-primary flex size-12 items-center justify-center rounded-lg">
                 <FilePen className="size-6" aria-hidden />
               </span>
               <h1 className="text-h2">Finish your doctor profile</h1>
               <p className="text-body text-muted">
-                Add your licence and practice details. An admin checks them before patients can book you.
+                Add your licence and practice details. An admin checks them before patients can book
+                you.
               </p>
             </Card>
             <ProfileForm doctor={null} onUpdated={onUpdated} />
@@ -65,23 +72,33 @@ export function DoctorStatusScreen({ doctor, onUpdated }: { doctor: Doctor | nul
               <span
                 className={
                   rejected
-                    ? "flex size-12 items-center justify-center rounded-lg bg-danger-soft text-danger"
-                    : "flex size-12 items-center justify-center rounded-lg bg-warning-soft text-warning"
+                    ? "bg-danger-soft text-danger flex size-12 items-center justify-center rounded-lg"
+                    : "bg-warning-soft text-warning flex size-12 items-center justify-center rounded-lg"
                 }
               >
-                {rejected ? <XCircle className="size-6" aria-hidden /> : <Clock className="size-6" aria-hidden />}
+                {rejected ? (
+                  <XCircle className="size-6" aria-hidden />
+                ) : (
+                  <Clock className="size-6" aria-hidden />
+                )}
               </span>
-              <h1 className="text-h2">{rejected ? "We couldn't approve your profile" : "Your profile is under review"}</h1>
+              <h1 className="text-h2">
+                {rejected ? "We couldn't approve your profile" : "Your profile is under review"}
+              </h1>
               {rejected ? (
                 <>
                   <p className="text-body text-muted">Our team left this note:</p>
-                  <p className="rounded-md bg-danger-soft p-4 text-body">{doctor.rejection_reason}</p>
-                  <p className="text-body text-muted">Fix your details below and send them again.</p>
+                  <p className="bg-danger-soft text-body rounded-md p-4">
+                    {doctor.rejection_reason}
+                  </p>
+                  <p className="text-body text-muted">
+                    Fix your details below and send them again.
+                  </p>
                 </>
               ) : (
                 <p className="text-body text-muted">
-                  You sent it on {formatDate(doctor.submitted_at)}. We're checking your licence with {doctor.council}.
-                  Patients can book you once it's approved.
+                  You sent it on {formatDate(doctor.submitted_at)}. We're checking your licence with{" "}
+                  {doctor.council}. Patients can book you once it's approved.
                 </p>
               )}
             </Card>
@@ -138,7 +155,8 @@ function ProfileForm({ doctor, onUpdated }: { doctor: Doctor | null; onUpdated: 
     }
   }
 
-  const onChange = (key: keyof typeof form, value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const onChange = (key: keyof typeof form, value: string) =>
+    setForm((f) => ({ ...f, [key]: value }));
 
   return (
     <Card className="p-6">

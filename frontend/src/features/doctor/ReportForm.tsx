@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { saveConsultationReport } from "@/api/appointments";
 import type { ApiError } from "@/api/client";
-import type { Appointment, ConsultationReport, Medicine } from "@/api/types";
+import type { Appointment, ConsultationReport, Medicine, PrescriptionDraft } from "@/api/types";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input, Textarea } from "@/components/ui/Input";
@@ -12,6 +12,8 @@ import { PanelBody, PanelFooter, PanelHeader, SidePanel } from "@/components/ui/
 import { Spinner } from "@/components/ui/Spinner";
 import { prescriptionPath } from "@/features/portal/appointments";
 import { refreshData, useApi } from "@/hooks/useApi";
+import { daysFromToday } from "@/lib/dates";
+import { AiPrescriptionDraft } from "./AiPrescriptionDraft";
 
 const FREQUENCIES = ["Once a day", "Twice a day", "Three times a day", "At night", "When needed"];
 
@@ -116,6 +118,18 @@ function ReportFields({
     (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setForm((f) => ({ ...f, [key]: e.target.value }));
 
+  function applyDraft(draft: PrescriptionDraft) {
+    setRows((all) => [...all.filter((r) => !isBlank(r)), ...draft.medicines.map(toRow)]);
+    setForm((f) => ({
+      ...f,
+      advice: f.advice.trim()
+        ? `${f.advice.trim()}
+${draft.advice}`
+        : draft.advice,
+      follow_up_date: draft.follow_up_days ? daysFromToday(draft.follow_up_days) : f.follow_up_date,
+    }));
+  }
+
   function setRow(key: number, field: keyof Omit<MedicineRow, "key">, value: string) {
     setRows((all) => all.map((r) => (r.key === key ? { ...r, [field]: value } : r)));
   }
@@ -183,6 +197,12 @@ function ReportFields({
           <h3 className="text-small text-subtle font-semibold tracking-wide uppercase">
             Medicines
           </h3>
+          <AiPrescriptionDraft
+            appointmentId={appointment.id}
+            symptoms={form.symptoms}
+            diagnosis={form.diagnosis}
+            onAccept={applyDraft}
+          />
           <datalist id="frequencies">
             {FREQUENCIES.map((f) => (
               <option key={f} value={f} />

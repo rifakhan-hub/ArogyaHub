@@ -1,6 +1,6 @@
 # AarogyaHub database diagram
 
-All 16 tables and how they connect. GitHub and VS Code (with a Mermaid extension) draw this as a picture.
+All 17 tables and how they connect. GitHub and VS Code (with a Mermaid extension) draw this as a picture.
 
 ```mermaid
 erDiagram
@@ -22,6 +22,9 @@ erDiagram
     reports ||--o| dicom_studies : "scan details"
     dicom_studies ||--o{ dicom_series : "has"
     dicom_series ||--o{ dicom_instances : "has"
+    doctors ||--o{ ai_suggestions : "reviews"
+    appointments |o--o{ ai_suggestions : "prescription drafts"
+    reports |o--o{ ai_suggestions : "scan findings"
 
     users {
         int id PK
@@ -185,6 +188,19 @@ erDiagram
         int rows "nullable"
         int columns "nullable"
         string zip_entry "nullable"
+    }
+
+    ai_suggestions {
+        int id PK
+        enum kind "prescription, scan"
+        enum status "pending, accepted, rejected"
+        int doctor_id FK
+        int appointment_id FK "nullable"
+        int report_id FK "nullable"
+        json content
+        string model
+        datetime created_at
+        datetime reviewed_at "nullable"
     }
 ```
 

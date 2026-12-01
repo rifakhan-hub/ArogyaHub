@@ -2,7 +2,7 @@ import { ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const fieldClass =
-  "w-full rounded-md border border-border-strong bg-surface text-body text-text placeholder:text-subtle transition-colors hover:border-stone-400 focus-visible:border-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/30 disabled:bg-surface-muted aria-[invalid=true]:border-danger";
+  "w-full rounded-lg border border-border-strong bg-surface text-body text-text shadow-1 placeholder:text-subtle transition-[border-color,box-shadow] duration-200 hover:border-primary/50 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:bg-surface-muted aria-[invalid=true]:border-danger aria-[invalid=true]:focus-visible:ring-danger/15";
 
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return <input className={cn(fieldClass, "h-10 px-3", className)} {...props} />;
@@ -23,21 +23,24 @@ export function SearchBox({
 }) {
   return (
     <div className="relative w-full sm:w-80">
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden />
+      <Search
+        className="text-subtle pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+        aria-hidden
+      />
       <input
         type="search"
         aria-label={placeholder}
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(fieldClass, "h-10 pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden")}
+        className={cn(fieldClass, "h-10 pr-9 pl-9 [&::-webkit-search-cancel-button]:hidden")}
       />
       {value && (
         <button
           type="button"
           onClick={() => onChange("")}
           aria-label="Clear search"
-          className="absolute right-1.5 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-subtle hover:bg-surface-muted hover:text-text"
+          className="text-subtle hover:bg-surface-muted hover:text-text absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm"
         >
           <X className="size-4" aria-hidden />
         </button>
@@ -55,7 +58,7 @@ export function Select({ options, onChange, className, ...props }: SelectProps) 
   return (
     <div className={cn("relative", className)}>
       <select
-        className={cn(fieldClass, "h-10 appearance-none pl-3 pr-9")}
+        className={cn(fieldClass, "h-10 appearance-none pr-9 pl-3")}
         onChange={(e) => onChange(e.target.value)}
         {...props}
       >
@@ -66,7 +69,7 @@ export function Select({ options, onChange, className, ...props }: SelectProps) 
         ))}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-subtle"
+        className="text-subtle pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2"
         aria-hidden
       />
     </div>

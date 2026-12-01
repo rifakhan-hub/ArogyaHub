@@ -8,11 +8,13 @@ import { Spinner } from "@/components/ui/Spinner";
 import { Tabs } from "@/components/ui/Tabs";
 import { ReportEditor } from "@/features/doctor/ReportForm";
 import { PrintLink, ReportView } from "@/features/portal/ConsultationReportModal";
+import { ScanPanel } from "@/features/portal/ScanPanel";
 import { useApi } from "@/hooks/useApi";
 import { formatDate } from "@/lib/dates";
 
 export function DoctorNotes({ appointment }: { appointment: Appointment }) {
   const [tab, setTab] = useState("notes");
+  const [scan, setScan] = useState<SharedReport | null>(null);
   const shared = useApi<SharedReport[]>("/reports/shared-with-me");
   const reports = (shared.data ?? []).filter((r) => r.patient_id === appointment.patient_id);
   const started = appointment.status !== "scheduled";
@@ -51,13 +53,20 @@ export function DoctorNotes({ appointment }: { appointment: Appointment }) {
                     <span className="truncate font-semibold">{r.title}</span>
                     <span className="text-muted">{formatDate(r.shared_at)}</span>
                   </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openFile(`/reports/${r.id}/file`)}
-                  >
-                    Open
-                  </Button>
+                  <span className="flex gap-2">
+                    {r.report_type === "dicom" && (
+                      <Button variant="secondary" size="sm" onClick={() => setScan(r)}>
+                        Scan details
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openFile(`/reports/${r.id}/file`)}
+                    >
+                      Open
+                    </Button>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -70,6 +79,7 @@ export function DoctorNotes({ appointment }: { appointment: Appointment }) {
           <p className="text-small text-muted">You can write notes once the consultation starts.</p>
         </PanelBody>
       )}
+      <ScanPanel scan={scan} isDoctor onClose={() => setScan(null)} />
     </>
   );
 }

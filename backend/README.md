@@ -20,6 +20,7 @@ FastAPI + MySQL. It has sign-up and login for patients and doctors, doctor profi
 | `report_shares` | Which doctors a patient has shared each report with |
 | `dicom_studies` | The scan inside a DICOM report: study UID, date, description, modality, body part, counts |
 | `dicom_series` | Each series in a scan: series UID, number, modality, description, image count |
+| `ai_suggestions` | AI prescription drafts and scan findings: kind, status (pending, accepted, rejected), the doctor, the appointment or scan, the AI's answer, the model |
 | `dicom_instances` | Each image in a series: SOP UID, number, size in pixels, and its name inside the zip |
 
 ## Routes
@@ -68,6 +69,11 @@ All routes start with `/api/v1`.
 | `GET /reports/{id}/dicom` | owner, or a doctor it's shared with | The scan's study and series. `NOT_DICOM` if it isn't a scan |
 | `GET /reports/{id}/dicom/series/{series_id}` | owner, or a doctor it's shared with | The images in a series, in order |
 | `GET /reports/{id}/dicom/instances/{instance_id}/file` | owner, or a doctor it's shared with | Download one image (`.dcm`) |
+| `POST /ai/chat` | anyone | AI reply to a symptom message, with up to 3 recommended doctors |
+| `POST /appointments/{id}/consultation/ai/prescription` | its doctor, once started | AI prescription draft (pending) |
+| `POST /reports/{id}/dicom/ai` | a doctor the scan is shared with | AI findings for the scan (pending) |
+| `GET /reports/{id}/dicom/ai` | owner, or a doctor it's shared with | Scan AI findings: the doctor's own, or only accepted ones for the patient |
+| `POST /ai/suggestions/{id}/accept`, `/reject` | the doctor who asked | Accept or reject an AI suggestion |
 | `GET /admin/doctors` | admin | Doctors, filtered by status and search |
 | `GET /admin/doctors/{id}` | admin | One doctor |
 | `POST /admin/doctors/{id}/verify` | admin | Approve, or reject with a reason |
@@ -292,6 +298,54 @@ Any other message type is ignored.
 - Who is in which call is kept in the server's memory, so run the backend as one process (the normal `uvicorn` command). Restarting the backend drops live calls; both sides can press **Rejoin**.
 - Calls are not recorded, and the video is never stored.
 
+## How the AI works
+
+AarogyaHub uses Google Gemini in three places. A doctor accepts or rejects every AI prescription and scan report; patients never see AI output a doctor hasn't accepted.
+
+```mermaid
+flowchart LR
+    P[Patient chat] -- "POST /ai/chat (message only)" --> API[FastAPI]
+    D1[Doctor notes form] -- "POST /consultation/ai/prescription" --> API
+    D2[Doctor scan panel] -- "POST /reports/{id}/dicom/ai" --> API
+    API -- "prompt + JSON schema" --> G[Gemini]
+    G -- "JSON answer" --> API
+    API --> DB[(ai_suggestions: pending)]
+    DB -- "doctor Accept / Reject" --> R[accepted or rejected]
+    R -- "accepted scan findings only" --> PV[Patient's scan details]
+```
+
+**1. Home page chatbot**
+1. The patient types how they feel. The browser sends the message to `POST /ai/chat`.
+2. Emergency words (chest pain, can't breathe, stroke…) are caught first. The answer is "call 112", and Gemini isn't called.
+3. Otherwise Gemini returns a short reply, whether it is urgent, and one speciality from the site's list.
+4. The backend adds up to 3 real verified doctors of that speciality, soonest free slot first. The chat shows them with a **Book** button.
+5. If there is no key or Gemini fails, the chat uses the simple keyword rules instead and still shows doctors.
+
+**2. Prescription draft**
+1. In the notes form, once there is a diagnosis, the doctor presses **Suggest prescription with AI**.
+2. The backend sends the symptoms, the diagnosis, and the patient's age, gender and allergies (no name). Gemini drafts medicines, advice, a follow-up and warnings. Medicines that fail the normal checks are dropped.
+3. The draft is saved as `pending` and shown in an **AI draft** card.
+4. **Accept** fills the medicine rows, advice and follow-up date. The doctor can still edit them, and nothing reaches the patient until **Save report**. **Reject** discards it.
+
+**3. Scan analysis**
+1. On a DICOM scan a patient shared, the doctor opens **Scan details** and presses **Analyse with AI**.
+2. The backend turns the middle image of the first series into a PNG. Only the pixels are sent, never the DICOM tags (which can hold the patient's name), together with the modality, body part and study name.
+3. Gemini returns findings, an impression, a confidence level and limitations. They are saved as `pending`.
+4. The doctor accepts or rejects them. The patient's **Scan details** shows only accepted findings, labelled "reviewed by Dr. …".
+
+**What is sent to Gemini:** the chat message; or the symptoms, diagnosis, age, gender and allergies; or one scan image with its modality and body part. Names, emails, phone numbers, DICOM tags and the original files are never sent.
+
+**Errors:**
+
+| Code | Meaning |
+|---|---|
+| `AI_NOT_CONFIGURED` (503) | `GEMINI_API_KEY` is not set |
+| `AI_ERROR` (502) | Gemini couldn't be reached or gave an answer we couldn't read |
+| `SCAN_NOT_READABLE` (422) | The scan's pixels can't be read (for example some compressed formats) |
+| `ALREADY_REVIEWED` (409) | The suggestion was already accepted or rejected |
+
+**Turning it on:** get a key from Google AI Studio, add `GEMINI_API_KEY=...` to `backend/.env` (and `GEMINI_MODEL` if you want a different model), then restart the backend. On Google's free tier, prompts may be used to improve Google's products, so use a paid key (or Vertex AI) before real patient data goes through it.
+
 ## How scans work
 
 1. A patient uploads a `.dcm` file, or a `.zip` of `.dcm` files, as a report.
@@ -370,7 +424,9 @@ backend/
       slots.py               turns weekly hours into free slots (IST)
       appointments.py        shared lookups for doctors and appointments
       reports.py             who can see a report
-      dicom.py               reads DICOM headers from a .dcm or .zip
+      dicom.py               reads DICOM headers from a .dcm or .zip, and turns an image into a PNG for AI
+      gemini.py              calls the Gemini API and returns JSON
+      ai.py                  the chat, prescription and scan prompts
       calls.py               who may join a call, and passing WebRTC messages between the two browsers
   scripts/
     seed_users.py            creates the tables, sample users, and any missing doctor, patient and admin profiles
@@ -394,6 +450,7 @@ Run these from the `backend` folder.
 
 2. Copy `.env.example` to `.env` and fill in:
    - `DATABASE_URL`: your MySQL details
+   - `GEMINI_API_KEY`, `GEMINI_MODEL`: optional, for the AI features (see "How the AI works")
    - `STUN_URLS`, `TURN_URL`, `TURN_USERNAME`, `TURN_PASSWORD`: optional, for video calls (see "How video consultations work")
    - `JWT_SECRET`: a long random string. Make one with:
 

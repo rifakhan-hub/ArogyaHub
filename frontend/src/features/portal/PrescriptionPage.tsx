@@ -17,7 +17,7 @@ export default function PrescriptionPage() {
   );
 
   return (
-    <main className="bg-bg text-text min-h-dvh px-4 py-8 print:bg-white print:p-0">
+    <main className="text-text min-h-dvh px-4 py-8 print:bg-white print:p-0">
       <title>Prescription · AarogyaHub</title>
       <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <div className="flex justify-between gap-2 print:hidden">
