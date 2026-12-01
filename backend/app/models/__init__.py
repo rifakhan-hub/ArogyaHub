@@ -1,4 +1,5 @@
 from app.models.admin import Admin
+from app.models.ai import AiSuggestion, SuggestionKind, SuggestionStatus
 from app.models.appointment import ACTIVE_STATUSES, Appointment, AppointmentStatus
 from app.models.availability import Availability
 from app.models.consultation import Consultation, ConsultationMedicine, ConsultationReport
@@ -12,6 +13,7 @@ from app.models.user import Role, User
 __all__ = [
     "ACTIVE_STATUSES",
     "Admin",
+    "AiSuggestion",
     "Appointment",
     "AppointmentStatus",
     "Availability",
@@ -28,6 +30,8 @@ __all__ = [
     "Report",
     "ReportShare",
     "ReportType",
+    "SuggestionKind",
+    "SuggestionStatus",
     "Role",
     "User",
     "VerificationStatus",

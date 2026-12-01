@@ -37,6 +37,7 @@ def doctor_profile(licence: str, status: VerificationStatus) -> dict:
 @pytest.fixture(autouse=True)
 def uploads(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "UPLOAD_DIR", tmp_path / "uploads")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
     return tmp_path / "uploads"
 
 

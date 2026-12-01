@@ -1,11 +1,34 @@
-import { Bot, SendHorizonal, Sparkles, X } from "lucide-react";
+import { Bot, SendHorizonal, Sparkles, TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { askAssistant } from "@/api/ai";
+import { api } from "@/api/client";
+import type { ChatReply, DoctorCard, Paginated } from "@/api/types";
+import { Avatar } from "@/components/ui/Avatar";
+import { buttonClass } from "@/components/ui/Button";
+import { bookPath, nextSlotText } from "@/features/public/content";
 import { cn } from "@/lib/cn";
-import { answer, SUGGESTIONS } from "./answers";
+import { formatINR } from "@/lib/format";
+import { answer, isUrgent, matchSpeciality, SUGGESTIONS } from "./answers";
 
 interface Message {
   from: "assistant" | "you";
   text: string;
+  urgent?: boolean;
+  doctors?: DoctorCard[];
+}
+
+async function fallbackReply(question: string): Promise<ChatReply> {
+  const urgent = isUrgent(question);
+  const specialization = urgent ? null : matchSpeciality(question);
+  const doctors = specialization
+    ? (
+        await api.get<Paginated<DoctorCard>>("/doctors", {
+          params: { specialization, page_size: 3 },
+        })
+      ).data.items
+    : [];
+  return { reply: answer(question), urgent, specialization, doctors };
 }
 
 const WELCOME: Message = {
@@ -33,16 +56,28 @@ export function ChatWidget() {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [messages, thinking]);
 
-  function ask(question: string) {
+  async function ask(question: string) {
     const text = question.trim();
     if (!text || thinking) return;
     setMessages((m) => [...m, { from: "you", text }]);
     setDraft("");
     setThinking(true);
-    setTimeout(() => {
-      setMessages((m) => [...m, { from: "assistant", text: answer(text) }]);
-      setThinking(false);
-    }, 700);
+    let reply: ChatReply;
+    try {
+      reply = await askAssistant(text);
+    } catch {
+      reply = await fallbackReply(text).catch(() => ({
+        reply: answer(text),
+        urgent: isUrgent(text),
+        specialization: null,
+        doctors: [],
+      }));
+    }
+    setMessages((m) => [
+      ...m,
+      { from: "assistant", text: reply.reply, urgent: reply.urgent, doctors: reply.doctors },
+    ]);
+    setThinking(false);
   }
 
   return (
@@ -51,16 +86,16 @@ export function ChatWidget() {
         <div
           role="dialog"
           aria-label="AarogyaHub AI assistant"
-          className="fixed bottom-24 right-6 z-50 flex h-[560px] max-h-[calc(100dvh-8rem)] w-[400px] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-3"
+          className="border-border bg-surface shadow-3 fixed right-6 bottom-24 z-50 flex h-[560px] max-h-[calc(100dvh-8rem)] w-[400px] flex-col overflow-hidden rounded-xl border"
         >
-          <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-            <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-on-primary">
+          <div className="border-border flex items-center gap-3 border-b px-5 py-4">
+            <span className="bg-primary text-on-primary flex size-10 items-center justify-center rounded-lg">
               <Sparkles className="size-5" aria-hidden />
             </span>
             <div className="flex-1">
-              <p className="text-body font-semibold text-text">AarogyaHub AI</p>
-              <p className="flex items-center gap-1.5 text-caption text-muted">
-                <span className="size-1.5 rounded-full bg-success" aria-hidden />
+              <p className="text-body text-text font-semibold">AarogyaHub AI</p>
+              <p className="text-caption text-muted flex items-center gap-1.5">
+                <span className="bg-success size-1.5 rounded-full" aria-hidden />
                 Online
               </p>
             </div>
@@ -68,39 +103,89 @@ export function ChatWidget() {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close assistant"
-              className="inline-flex size-9 items-center justify-center rounded-md text-subtle hover:bg-surface-muted hover:text-text"
+              className="text-subtle hover:bg-surface-muted hover:text-text inline-flex size-9 items-center justify-center rounded-md"
             >
               <X className="size-5" aria-hidden />
             </button>
           </div>
 
-          <div ref={list} className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4" aria-live="polite">
+          <div
+            ref={list}
+            className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4"
+            aria-live="polite"
+          >
             {messages.map((message, i) => (
               <div key={i} className={cn("flex gap-2", message.from === "you" && "justify-end")}>
                 {message.from === "assistant" && (
-                  <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+                  <span className="bg-primary-soft text-primary mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full">
                     <Bot className="size-4" aria-hidden />
                   </span>
                 )}
-                <p
-                  className={cn(
-                    "max-w-[80%] rounded-2xl px-3.5 py-2.5 text-small",
-                    message.from === "you" ? "rounded-br-sm bg-primary text-on-primary" : "rounded-bl-sm bg-surface-muted text-text",
+                <div className="flex max-w-[85%] flex-col gap-2">
+                  <p
+                    className={cn(
+                      "text-small rounded-2xl px-3.5 py-2.5",
+                      message.from === "you"
+                        ? "bg-primary text-on-primary rounded-br-sm"
+                        : message.urgent
+                          ? "border-danger/40 bg-danger-soft text-text rounded-bl-sm border"
+                          : "bg-surface-muted text-text rounded-bl-sm",
+                    )}
+                  >
+                    <span className="sr-only">
+                      {message.from === "you" ? "You: " : "Assistant: "}
+                    </span>
+                    {message.urgent && (
+                      <span className="text-danger mb-1 flex items-center gap-1.5 font-semibold">
+                        <TriangleAlert className="size-4" aria-hidden /> Urgent
+                      </span>
+                    )}
+                    {message.text}
+                  </p>
+                  {message.doctors && message.doctors.length > 0 && (
+                    <ul aria-label="Recommended doctors" className="flex flex-col gap-2">
+                      {message.doctors.map((doctor) => (
+                        <li
+                          key={doctor.id}
+                          className="border-border bg-surface shadow-1 flex items-center gap-3 rounded-xl border p-2.5"
+                        >
+                          <Avatar name={doctor.name} size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-small truncate font-semibold">{doctor.name}</p>
+                            <p className="text-caption text-muted truncate">
+                              {doctor.specialization} · {formatINR(doctor.consultation_fee)} ·{" "}
+                              {nextSlotText(doctor.next_slot)}
+                            </p>
+                          </div>
+                          <Link
+                            to={bookPath(doctor.id)}
+                            className={buttonClass("primary", "sm")}
+                            aria-label={`Book ${doctor.name}`}
+                          >
+                            Book
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
                   )}
-                >
-                  <span className="sr-only">{message.from === "you" ? "You: " : "Assistant: "}</span>
-                  {message.text}
-                </p>
+                </div>
               </div>
             ))}
             {thinking && (
               <div className="flex gap-2">
-                <span className="flex size-7 items-center justify-center rounded-full bg-primary-soft text-primary">
+                <span className="bg-primary-soft text-primary flex size-7 items-center justify-center rounded-full">
                   <Bot className="size-4" aria-hidden />
                 </span>
-                <p className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-surface-muted px-4 py-3" aria-label="Assistant is typing">
+                <p
+                  className="bg-surface-muted flex items-center gap-1 rounded-2xl rounded-bl-sm px-4 py-3"
+                  aria-label="Assistant is typing"
+                >
                   {[0, 150, 300].map((delay) => (
-                    <span key={delay} className="size-1.5 animate-pulse rounded-full bg-subtle" style={{ animationDelay: `${delay}ms` }} />
+                    <span
+                      key={delay}
+                      className="bg-subtle size-1.5 animate-pulse rounded-full"
+                      style={{ animationDelay: `${delay}ms` }}
+                    />
                   ))}
                 </p>
               </div>
@@ -113,7 +198,7 @@ export function ChatWidget() {
                     key={suggestion}
                     type="button"
                     onClick={() => ask(suggestion)}
-                    className="rounded-full border border-border-strong px-3 py-1.5 text-caption font-medium text-text hover:bg-surface-muted"
+                    className="border-border-strong text-caption text-text hover:bg-surface-muted rounded-full border px-3 py-1.5 font-medium"
                   >
                     {suggestion}
                   </button>
@@ -127,9 +212,9 @@ export function ChatWidget() {
               e.preventDefault();
               ask(draft);
             }}
-            className="border-t border-border p-3"
+            className="border-border border-t p-3"
           >
-            <div className="flex items-center gap-2 rounded-md border border-border-strong p-1.5 focus-within:border-focus">
+            <div className="border-border-strong focus-within:border-focus flex items-center gap-2 rounded-md border p-1.5">
               <label htmlFor="assistant-question" className="sr-only">
                 Your question
               </label>
@@ -140,18 +225,20 @@ export function ChatWidget() {
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Ask anything about AarogyaHub…"
                 autoComplete="off"
-                className="h-10 flex-1 bg-transparent px-2 text-small text-text placeholder:text-subtle focus-visible:outline-none"
+                className="text-small text-text placeholder:text-subtle h-10 flex-1 bg-transparent px-2 focus-visible:outline-none"
               />
               <button
                 type="submit"
                 disabled={!draft.trim() || thinking}
                 aria-label="Send"
-                className="inline-flex size-10 items-center justify-center rounded-md bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-40"
+                className="bg-primary text-on-primary hover:bg-primary-hover inline-flex size-10 items-center justify-center rounded-md disabled:opacity-40"
               >
                 <SendHorizonal className="size-4" aria-hidden />
               </button>
             </div>
-            <p className="mt-2 text-center text-caption text-subtle">General information only, not a diagnosis.</p>
+            <p className="text-caption text-subtle mt-2 text-center">
+              AI assistant · not a doctor · for emergencies call 112
+            </p>
           </form>
         </div>
       )}
@@ -161,11 +248,11 @@ export function ChatWidget() {
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-label={open ? "Close AI assistant" : "Open AI assistant"}
-        className="group fixed bottom-6 right-6 z-50 flex size-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-2 hover:bg-primary-hover"
+        className="group bg-primary text-on-primary shadow-2 hover:bg-primary-hover fixed right-6 bottom-6 z-50 flex size-14 items-center justify-center rounded-full"
       >
         {open ? <X className="size-6" aria-hidden /> : <Sparkles className="size-6" aria-hidden />}
         {!open && (
-          <span className="pointer-events-none absolute right-full mr-3 whitespace-nowrap rounded-md border border-border bg-surface px-3 py-1.5 text-small font-medium text-text opacity-0 shadow-2 group-hover:opacity-100">
+          <span className="border-border bg-surface text-small text-text shadow-2 pointer-events-none absolute right-full mr-3 rounded-md border px-3 py-1.5 font-medium whitespace-nowrap opacity-0 group-hover:opacity-100">
             Ask AarogyaHub AI
           </span>
         )}

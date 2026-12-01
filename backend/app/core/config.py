@@ -22,5 +22,8 @@ class Settings(BaseSettings):
     TURN_USERNAME: str = ""
     TURN_PASSWORD: str = ""
 
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+
 
 settings = Settings()

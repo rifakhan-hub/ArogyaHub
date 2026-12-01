@@ -4,7 +4,10 @@ from datetime import date, datetime
 from io import BytesIO
 from pathlib import Path
 
+import numpy as np
+from PIL import Image
 from pydicom import Dataset, dcmread
+from pydicom.pixels import apply_voi_lut
 
 from app.core.config import settings
 from app.core.errors import AppError
@@ -48,6 +51,29 @@ def read_instance_bytes(report: Report, instance: DicomInstance) -> bytes:
         return path.read_bytes()
     with zipfile.ZipFile(path) as archive:
         return archive.read(instance.zip_entry)
+
+
+def instance_png(report: Report, instance: DicomInstance, max_size: int = 1024) -> bytes:
+    try:
+        ds = dcmread(BytesIO(read_instance_bytes(report, instance)))
+        pixels = apply_voi_lut(ds.pixel_array, ds).astype(np.float32)
+    except AppError:
+        raise
+    except Exception as err:
+        raise AppError(422, "SCAN_NOT_READABLE", "We can't read the pixels of this scan for AI analysis.") from err
+
+    if pixels.ndim == 3 and pixels.shape[-1] not in (3, 4):
+        pixels = pixels[len(pixels) // 2]
+    low, high = float(pixels.min()), float(pixels.max())
+    scaled = (pixels - low) / (high - low or 1) * 255
+    if ds.get("PhotometricInterpretation") == "MONOCHROME1":
+        scaled = 255 - scaled
+
+    image = Image.fromarray(scaled.astype(np.uint8))
+    image.thumbnail((max_size, max_size))
+    out = BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
 
 
 def read_images(path: Path) -> list[tuple[Dataset, str | None]]:

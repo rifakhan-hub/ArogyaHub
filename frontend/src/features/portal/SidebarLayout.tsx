@@ -1,5 +1,5 @@
 import { LogOut, type LucideIcon } from "lucide-react";
-import { Link, NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { Avatar } from "@/components/ui/Avatar";
 import { buttonClass } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
@@ -24,10 +24,11 @@ interface SidebarLayoutProps {
 
 export function SidebarLayout({ title, links, context }: SidebarLayoutProps) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
 
   return (
-    <div className="grid min-h-dvh grid-cols-[248px_1fr] bg-bg text-text">
-      <aside className="sticky top-0 flex h-dvh flex-col border-r border-border bg-surface">
+    <div className="text-text grid min-h-dvh grid-cols-[248px_1fr]">
+      <aside className="border-border bg-surface/85 sticky top-0 flex h-dvh flex-col border-r backdrop-blur-md">
         <Link to="/" aria-label="AarogyaHub home" className="px-5 py-5">
           <Logo onDark={false} subtitle={title} />
         </Link>
@@ -41,8 +42,10 @@ export function SidebarLayout({ title, links, context }: SidebarLayoutProps) {
                   end={link.end}
                   className={({ isActive }) =>
                     cn(
-                      "flex items-center gap-3 rounded-md px-3 py-2.5 text-small font-medium transition-colors",
-                      isActive ? "bg-primary text-on-primary shadow-1" : "text-muted hover:bg-surface-muted hover:text-text",
+                      "text-small flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium transition-all duration-200",
+                      isActive
+                        ? "from-primary to-primary-hover text-on-primary shadow-glow bg-linear-135"
+                        : "text-muted hover:bg-surface-muted hover:text-text hover:translate-x-1",
                     )
                   }
                 >
@@ -55,12 +58,12 @@ export function SidebarLayout({ title, links, context }: SidebarLayoutProps) {
         </nav>
 
         {user && (
-          <div className="flex flex-col gap-3 border-t border-border p-4">
+          <div className="border-border flex flex-col gap-3 border-t p-4">
             <div className="flex items-center gap-3">
               <Avatar name={user.name} />
               <div className="min-w-0">
-                <p className="truncate text-small font-semibold">{user.name}</p>
-                <p className="truncate text-caption text-muted">{user.email}</p>
+                <p className="text-small truncate font-semibold">{user.name}</p>
+                <p className="text-caption text-muted truncate">{user.email}</p>
               </div>
             </div>
             <div className="flex items-center justify-between">
@@ -75,10 +78,10 @@ export function SidebarLayout({ title, links, context }: SidebarLayoutProps) {
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="flex h-16 items-center justify-between gap-4 border-b border-border bg-surface px-8">
-          <p className="text-small font-medium text-muted">{formatLongDate(todayIST())}</p>
+        <header className="border-border bg-surface/80 sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b px-8 backdrop-blur-md">
+          <p className="text-small text-muted font-medium">{formatLongDate(todayIST())}</p>
         </header>
-        <main className="flex flex-col gap-8 px-8 py-8">
+        <main key={pathname} className="animate-page flex flex-col gap-8 px-8 py-8">
           <Outlet context={context} />
         </main>
       </div>

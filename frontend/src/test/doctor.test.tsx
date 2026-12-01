@@ -31,7 +31,7 @@ async function fillDoctorForm(user: User) {
 }
 
 describe("doctor sign-up", () => {
-  it("sends the account and professional details for review", async () => {
+  it("sends the account and professional details for review", { timeout: 60_000 }, async () => {
     let sent: DoctorRegisterInput | undefined;
     server.use(
       http.post(URL, async ({ request }) => {

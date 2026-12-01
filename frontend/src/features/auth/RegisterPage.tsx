@@ -27,7 +27,7 @@ import {
 
 export default function RegisterPage() {
   return (
-    <div className="bg-bg text-text min-h-dvh">
+    <div className="text-text min-h-dvh">
       <title>Create an account · AarogyaHub</title>
       <header className="border-border bg-surface border-b">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-8">

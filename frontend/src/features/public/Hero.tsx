@@ -29,7 +29,7 @@ export function Hero({
     .slice(0, 3);
 
   return (
-    <section className="border-border bg-surface border-b">
+    <section className="border-border bg-surface/70 bg-dots border-b backdrop-blur-[2px]">
       <div className="mx-auto grid max-w-6xl grid-cols-[7fr_5fr] items-center gap-12 px-8 py-20">
         <div>
           <h1 className="animate-rise text-display text-text">

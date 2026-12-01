@@ -8,6 +8,7 @@ configure({ asyncUtilTimeout: 10000 });
 
 window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 Element.prototype.scrollIntoView ??= vi.fn();
+Element.prototype.scrollTo ??= vi.fn() as unknown as typeof Element.prototype.scrollTo;
 window.matchMedia ??= ((query: string) => ({
   matches: false,
   media: query,

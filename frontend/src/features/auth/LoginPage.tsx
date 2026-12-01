@@ -51,21 +51,23 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-dvh bg-bg lg:grid-cols-[5fr_7fr]">
+    <div className="grid min-h-dvh lg:grid-cols-[5fr_7fr]">
       <section className="hidden flex-col justify-between bg-stone-800 p-10 text-stone-50 lg:flex xl:p-14">
         <Link to="/" aria-label="AarogyaHub home">
           <Logo subtitle="Online doctor consultations" />
         </Link>
         <div className="flex max-w-lg flex-col gap-10">
           <div>
-            <h1 className="text-h1 text-stone-50">See a verified doctor today, without leaving home.</h1>
-            <p className="mt-4 text-body-lg text-stone-300">
+            <h1 className="text-h1 text-stone-50">
+              See a verified doctor today, without leaving home.
+            </h1>
+            <p className="text-body-lg mt-4 text-stone-300">
               Book consultations, keep your reports in one place, and pick up where you left off.
             </p>
           </div>
           <RibbonMotif />
         </div>
-        <p className="flex items-center gap-2 text-small text-stone-400">
+        <p className="text-small flex items-center gap-2 text-stone-400">
           <ShieldCheck className="size-4" strokeWidth={1.75} aria-hidden />
           Your data stays private. Sign out on shared computers.
         </p>
@@ -82,21 +84,31 @@ export default function LoginPage() {
         </div>
 
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <span className="mb-6 flex size-12 items-center justify-center rounded-lg bg-primary-soft text-primary">
+          <span className="bg-primary-soft text-primary mb-6 flex size-12 items-center justify-center rounded-lg">
             <Lock className="size-6" strokeWidth={1.75} aria-hidden />
           </span>
           <h2 className="text-h2 max-sm:text-h3">Log in to AarogyaHub</h2>
-          <p className="mt-2 text-body text-muted">For patients, doctors and the AarogyaHub team.</p>
+          <p className="text-body text-muted mt-2">
+            For patients, doctors and the AarogyaHub team.
+          </p>
 
           <form onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-5">
             {serverError && (
-              <div role="alert" className="flex items-start gap-2.5 rounded-md bg-danger-soft p-3 text-small text-sindoor-700 dark:text-sindoor-200">
+              <div
+                role="alert"
+                className="bg-danger-soft text-small text-sindoor-700 dark:text-sindoor-200 flex items-start gap-2.5 rounded-md p-3"
+              >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
                 {serverError}
               </div>
             )}
             <Field label="Email" id="email" error={errors.email}>
-              <Input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Input
+                type="email"
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </Field>
             <div className="relative">
               <Field label="Password" id="password" error={errors.password}>
@@ -113,9 +125,13 @@ export default function LoginPage() {
                 onClick={() => setShowPassword(!showPassword)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
-                className="absolute right-1 top-[30px] inline-flex size-9 items-center justify-center rounded-md text-subtle hover:bg-surface-muted hover:text-text"
+                className="text-subtle hover:bg-surface-muted hover:text-text absolute top-[30px] right-1 inline-flex size-9 items-center justify-center rounded-md"
               >
-                {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                {showPassword ? (
+                  <EyeOff className="size-4" aria-hidden />
+                ) : (
+                  <Eye className="size-4" aria-hidden />
+                )}
               </button>
             </div>
             <Button type="submit" size="lg" className="mt-1 w-full" loading={submitting}>
@@ -123,9 +139,9 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-small text-muted">
+          <p className="text-small text-muted mt-6 text-center">
             New to AarogyaHub?{" "}
-            <Link to="/register" className="font-semibold text-primary hover:underline">
+            <Link to="/register" className="text-primary font-semibold hover:underline">
               Create an account
             </Link>
           </p>
