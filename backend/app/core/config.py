@@ -25,5 +25,19 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
 
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = "AarogyaHub <no-reply@aarogyahub.in>"
+
+    MFA_ISSUER: str = "AarogyaHub"
+    MFA_REQUIRED_FOR_DOCTORS: bool = True
+
+    GOOGLE_MAPS_API_KEY: str = ""
+
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+
 
 settings = Settings()

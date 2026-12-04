@@ -173,7 +173,15 @@ describe("patient portal", () => {
       within(nav)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Home", "Appointments", "Messages", "Reports", "Find a doctor", "Profile"]);
+    ).toEqual([
+      "Home",
+      "Appointments",
+      "Messages",
+      "Reports",
+      "Orders",
+      "Find a doctor",
+      "Profile",
+    ]);
   });
 
   it("shows and edits the patient's own profile", async () => {

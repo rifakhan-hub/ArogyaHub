@@ -6,7 +6,9 @@ FastAPI + MySQL. It has sign-up and login for patients and doctors, doctor profi
 
 | Table | What it holds |
 |---|---|
-| `users` | Every account: name, email, phone, city, password hash, role (patient, doctor or admin), blocked or not |
+| `users` | Every account: name, email, phone, city, password hash, role (patient, doctor, admin or pharmacy), blocked or not, and two-step sign-in: on or off, the encrypted authenticator key, the last code used, wrong tries and lock time |
+| `email_codes` | Sign-up email codes: email, purpose, a hash of the code, wrong tries, expiry, when it was used |
+| `backup_codes` | Each user's one-time backup codes for two-step sign-in, stored as hashes |
 | `doctors` | A doctor's profile: speciality, licence number, council, experience, fee, qualifications, bio, and review status (pending, verified or rejected) with the rejection reason |
 | `patients` | A patient's health details: date of birth, gender, blood group, allergies |
 | `admins` | An admin's job title |
@@ -21,6 +23,11 @@ FastAPI + MySQL. It has sign-up and login for patients and doctors, doctor profi
 | `dicom_studies` | The scan inside a DICOM report: study UID, date, description, modality, body part, counts |
 | `dicom_series` | Each series in a scan: series UID, number, modality, description, image count |
 | `messages` | Chat messages between a patient and a doctor: who sent it, the text, when, and when it was read |
+| `pharmacies` | Partner pharmacies: the owner's account, name, drug licence, GSTIN, address, map position, hours, delivery fee, minimum order, and review status |
+| `medicines` | The medicine catalogue: name, salt and strength, form, pack, maker, MRP, prescription needed, shown in the shop or not |
+| `pharmacy_stock` | What each pharmacy sells: its price (at most the MRP) and how many it has |
+| `orders` | A medicine order: patient, pharmacy, status, payment method and status, totals, delivery address, prescription, Razorpay IDs |
+| `order_items` | The medicines in an order, with the name, pack and price at the time of ordering |
 | `ai_suggestions` | AI prescription drafts and scan findings: kind, status (pending, accepted, rejected), the doctor, the appointment or scan, the AI's answer, the model |
 | `dicom_instances` | Each image in a series: SOP UID, number, size in pixels, and its name inside the zip |
 
@@ -31,8 +38,18 @@ All routes start with `/api/v1`.
 | Route | Who | What it does |
 |---|---|---|
 | `POST /auth/register` | anyone | Creates a patient account |
-| `POST /auth/register/doctor` | anyone | Creates a doctor account and profile, waiting for review |
-| `POST /auth/login` | anyone | Returns an access token and sets a refresh cookie |
+| `POST /auth/email-code` | anyone | Emails a 6-digit code to a new address (once a minute) |
+| `POST /auth/email-code/verify` | anyone | Checks the code and returns an `email_token` (30 minutes) |
+| `POST /auth/register/doctor/mfa` | anyone with an `email_token` | Starts authenticator setup: QR code, key and a `setup_token` |
+| `POST /auth/register/doctor/mfa/verify` | anyone with a `setup_token` | Checks the first app code and returns an `mfa_token` |
+| `POST /auth/register/doctor` | anyone with both tokens | Creates a doctor account and profile, waiting for review, and returns 8 backup codes |
+| `POST /auth/login` | anyone | Returns an access token and sets a refresh cookie, or `{mfa_required, mfa_token}` when two-step sign-in is on |
+| `POST /auth/login/mfa` | anyone with an `mfa_token` | Takes an app code or a backup code and finishes the login |
+| `GET /auth/mfa` | logged in | Two-step sign-in status and backup codes left |
+| `POST /auth/mfa/setup` | logged in | Starts authenticator setup |
+| `POST /auth/mfa/enable` | logged in | Checks the first app code, turns two-step sign-in on, returns backup codes |
+| `POST /auth/mfa/disable` | logged in, not doctors | Turns it off (needs the password and a code) |
+| `POST /auth/mfa/backup-codes` | logged in | Replaces the backup codes (needs a code) |
 | `POST /auth/refresh` | anyone with the cookie | Returns a new access token |
 | `POST /auth/logout` | anyone | Clears the refresh cookie |
 | `GET /users/me` | signed in | The signed-in user's account |
@@ -78,6 +95,26 @@ All routes start with `/api/v1`.
 | `GET /messages/contacts` | patient, approved doctor | The people you can message, with last message, unread count, attended and last visit |
 | `GET /messages/{contact_id}` | patient, approved doctor | The conversation, oldest first; marks the other side's messages read |
 | `POST /messages/{contact_id}` | patient, approved doctor | Send a message (`contact_id` is the doctor's id for a patient, the patient's id for a doctor) |
+| `POST /auth/register/pharmacy` | anyone | Pharmacy sign-up (waits for review) |
+| `GET /pharmacies/nearby?lat=&lng=&radius_km=` | anyone | Live Google pharmacies plus partners near a point, nearest first |
+| `GET /pharmacies?q=` | anyone | Live Google pharmacies plus partners for an area, city or pincode |
+| `GET /medicines?q=&pharmacy_id=` | anyone | Search the catalogue, with the lowest price and how many pharmacies have it |
+| `GET /medicines/{id}?lat=&lng=` | anyone | A medicine and the pharmacies that have it in stock |
+| `GET /orders/checkout-options` | patient | Whether online payment is on, and the patient's prescriptions |
+| `POST /orders` | patient | Place an order |
+| `GET /orders/me`, `GET /orders/{id}` | patient | My orders, one order |
+| `POST /orders/{id}/cancel` | patient | Cancel while placed or confirmed |
+| `POST /orders/{id}/payment`, `/payment/verify` | patient | Start a Razorpay payment, then check its signature |
+| `GET`, `PUT /pharmacy/me` | pharmacy | My pharmacy; change phone, hours, delivery fee, minimum order |
+| `GET`, `POST /pharmacy/me/stock`, `PUT`, `DELETE /pharmacy/me/stock/{id}` | verified pharmacy | Stock: list (`q`, `low`), add, change, remove |
+| `POST /pharmacy/me/medicines` | verified pharmacy | Add a missing medicine to the catalogue |
+| `GET /pharmacy/me/orders?group=new\|active\|done` | verified pharmacy | My orders |
+| `POST /pharmacy/me/orders/{id}/status` | verified pharmacy | Confirm, reject, pack, dispatch or deliver |
+| `GET /pharmacy/me/orders/{id}/prescription` | verified pharmacy | Open the uploaded prescription |
+| `GET /admin/pharmacies`, `POST /admin/pharmacies` | admin | List pharmacies; add a partner pharmacy (approved straight away) |
+| `POST /admin/pharmacies/{id}/verify` | admin | Approve a sign-up, or reject it with a reason |
+| `GET`, `POST /admin/medicines`, `PUT /admin/medicines/{id}` | admin | The catalogue |
+| `GET /admin/orders` | admin | Every order, by status and search |
 | `GET /admin/doctors` | admin | Doctors, filtered by status and search |
 | `GET /admin/doctors/{id}` | admin | One doctor |
 | `POST /admin/doctors/{id}/verify` | admin | Approve, or reject with a reason |
@@ -93,7 +130,7 @@ All routes start with `/api/v1`.
 
 ## How doctor approval works
 
-1. The doctor fills in the doctor form on the sign-up page (`/register`, next to the patient form): account details, then professional details. Everything is sent once, to `/auth/register/doctor`.
+1. The doctor picks Doctor on the sign-up page (`/register?role=doctor`) and goes through five steps: account, email code, practice details, authenticator app, review. Everything is sent once, to `/auth/register/doctor` (see "How email codes and two-step sign-in work").
 2. The profile starts as `pending`. The doctor can log in, but sees "under review" instead of the doctor portal.
 3. An admin opens Doctors in the admin console and approves the profile, or rejects it with a reason.
 4. Approved: the doctor portal opens. Rejected: the doctor sees the reason, fixes the details and sends them again (`PUT /doctors/me`), which sets the status back to `pending`.
@@ -363,6 +400,97 @@ Patients and doctors can chat from **Messages** in their portals.
 - **Updates:** the open chat and the list check for new messages every 5 seconds while the page is open.
 - Messages are 1 to 2000 characters. A chat shows the latest 200.
 
+## How the pharmacy locator works
+
+The home page has a **Pharmacy locator** section (navbar link **Pharmacies**). It shows **live** pharmacies from Google Maps plus AarogyaHub partner pharmacies, as cards next to a Google map.
+
+```mermaid
+flowchart LR
+    B[Browser: Use my location or search an area] -- "GET /pharmacies/nearby or /pharmacies?q=" --> API[FastAPI]
+    API -- "searchNearby / searchText (live, every time)" --> G[Google Places API]
+    API -- "verified partners in the area" --> DB[(pharmacies)]
+    G --> M[Merge: a Google result within 60 m of a partner is the same shop]
+    DB --> M
+    M -- "nearest first, open now, rating" --> B
+```
+
+1. The visitor presses **Use my location** (rounded to about 100 m before it is sent) and picks 3, 5 or 10 km, or types an area, city or pincode.
+2. The backend asks Google Places (New) for pharmacies:
+   - near a point: `places:searchNearby` with type `pharmacy`, ranked by distance, up to 20;
+   - by text: `places:searchText` with "pharmacy in *your text*".
+3. It adds the **verified partner pharmacies** from our database in the same area or matching the text.
+4. If a Google result is within 60 m of a partner, it is the same shop: the partner card keeps its details and gets the Google rating and Maps link.
+5. Each card shows open now (live from Google, or the partner's own hours), today's hours, the Google rating, **Call**, **Google Maps**, and for partners **Order medicines** and the delivery fee.
+6. Google results are never saved (Google's terms allow keeping only the place ID), so every search is live.
+7. If Google can't be reached or `GOOGLE_MAPS_API_KEY` is empty, the answer has `live: false`: only partner pharmacies are shown, with a note.
+
+**Turning it on:**
+1. In Google Cloud, create a project, turn on billing, and enable **Places API (New)** and **Maps JavaScript API**.
+2. Make two keys:
+   - a **server key** restricted to Places API (New): put it in `backend/.env` as `GOOGLE_MAPS_API_KEY`;
+   - a **browser key** restricted to your site (for example `http://localhost:5173/*`) and to Maps JavaScript API: put it in `frontend/.env.local` as `VITE_GOOGLE_MAPS_API_KEY`.
+3. Optionally create a Map ID in Google Cloud and set `VITE_GOOGLE_MAPS_MAP_ID` (the default `DEMO_MAP_ID` works for testing).
+4. Restart the backend and the frontend.
+
+## How partner pharmacies work
+
+Pharmacies sign up on `/register` with the **I'm a pharmacy** card, the same way doctors do:
+
+1. The owner gives their account details (with the password checker) and the shop details: name, drug licence number, GSTIN (optional), address, city, pincode, map position (**Use my location** inside the shop), hours, delivery fee and minimum order.
+2. `POST /auth/register/pharmacy` creates a `pharmacy` user and a `pharmacies` row with status `pending`. A licence number can only be used once (`LICENCE_TAKEN`).
+3. An admin opens **Pharmacies** in the admin console, checks the licence and the location, and approves it or rejects it with a reason.
+4. Until it is approved, the pharmacy portal shows a review screen, and the pharmacy is hidden from the locator and the shop (`PHARMACY_NOT_VERIFIED`).
+5. Once approved, the pharmacy portal (`/pharmacy`) has **Home** (new orders, orders being prepared, low stock), **Orders**, **Stock** and **Profile** (phone, hours, delivery fee, minimum order).
+
+Admins can also add a partner pharmacy themselves: **Add pharmacy** on the admin Pharmacies page (`POST /admin/pharmacies`) uses the same form, approves the pharmacy straight away, and puts it on the map. The admin then shares the email and password with the owner.
+
+## How ordering medicines works
+
+```mermaid
+flowchart LR
+    A[Admin or pharmacy: catalogue] --> MED[(medicines)]
+    P[Pharmacy: Stock page] -- "price ≤ MRP, quantity" --> ST[(pharmacy_stock)]
+    U[Patient: /medicines] -- "search, pick a pharmacy, add to cart" --> C[Cart in the browser]
+    C -- "POST /orders" --> O[(orders + order_items)]
+    O -- "stock goes down" --> ST
+    O --> PH[Pharmacy: confirm, pack, dispatch, deliver]
+```
+
+1. **Catalogue.** Admins add medicines under **Medicines**: name, salt and strength, form, pack, maker, MRP, and whether it needs a prescription. Pharmacies can add a missing medicine from their Stock page. `scripts.seed_medicines` adds a small starter list. Check each MRP before selling.
+2. **Stock.** Each pharmacy sets its own price (never above the MRP, `PRICE_ABOVE_MRP`) and how many it has.
+3. **Shop.** `/medicines` lists medicines with the lowest price and how many pharmacies have them. A medicine's page lists the verified pharmacies that have it in stock, with price, distance (**Nearest first**), open now and delivery fee.
+4. **Cart.** The cart is kept in the browser. One order comes from one pharmacy, so adding from another pharmacy asks to empty the cart first. The pharmacy's minimum order must be reached before checkout.
+5. **Checkout** (`/patient/checkout`, patients only; guests log in first): delivery address, a prescription if any item needs one, then payment.
+6. **Placing the order** (`POST /orders`), in one database transaction:
+   - each item's stock is locked and checked (`OUT_OF_STOCK` if there isn't enough), then reduced;
+   - the prices are copied into `order_items`, so later price changes don't change the order;
+   - the minimum order is checked (`BELOW_MIN_ORDER`), and the delivery fee is added;
+   - prescription medicines need either a completed AarogyaHub consultation that has a report, or a prescription the patient uploaded to their reports (`PRESCRIPTION_REQUIRED`).
+7. **Statuses:**
+
+   | From | Action | To | Who |
+   |---|---|---|---|
+   | placed | confirm | confirmed | pharmacy (online orders must be paid first, `NOT_PAID`) |
+   | placed | reject (with a reason) | rejected | pharmacy |
+   | confirmed | pack | packed | pharmacy |
+   | packed | dispatch | out for delivery | pharmacy |
+   | out for delivery | deliver | delivered | pharmacy |
+   | placed or confirmed | cancel | cancelled | patient |
+
+   Cancelling or rejecting puts the stock back. Any other move gives `WRONG_STATUS` or `CANNOT_CANCEL`.
+8. **Prescriptions.** The pharmacy sees the prescription on the order: the doctor's name, date and medicines for a consultation, or **Open prescription** for an uploaded file (`GET /pharmacy/me/orders/{id}/prescription`).
+
+**Payments:**
+
+- **Cash on delivery:** the order is marked paid when the pharmacy marks it delivered.
+- **Pay online (Razorpay):**
+  1. The order is placed as `pending` payment.
+  2. `POST /orders/{id}/payment` creates a Razorpay order for the total (in paise) and returns the public key.
+  3. The browser opens Razorpay Checkout. When the patient pays, Razorpay returns the order ID, payment ID and signature.
+  4. `POST /orders/{id}/payment/verify` checks the signature (HMAC-SHA256 of `order_id|payment_id` with the key secret) before marking the order paid (`PAYMENT_NOT_VERIFIED` if it doesn't match).
+  5. If a paid order is cancelled or rejected, its payment shows **refund due**: refund it from the Razorpay dashboard.
+- Online payment only appears when `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set in `backend/.env`. Use your **test** keys from the Razorpay dashboard while developing; Razorpay's test cards and UPI IDs don't move real money.
+
 ## How scans work
 
 1. A patient uploads a `.dcm` file, or a `.zip` of `.dcm` files, as a report.
@@ -377,7 +505,7 @@ Files are saved under `backend/uploads/` (set `UPLOAD_DIR` in `.env` to change i
 
 ## How login works
 
-1. **Register:** the patient and doctor forms are side by side on `/register`. The password needs at least 8 characters and 3 of these 4: a lowercase letter, an uppercase letter, a number, a symbol. The page shows a strength meter (Too short, Weak, Good, Strong) and a checklist while you type, and only Good or Strong can be sent. The backend checks the same rule, so it can't be skipped (`VALIDATION_ERROR`). The password is hashed with argon2 and saved in `users.password_hash`. The plain password is never stored.
+1. **Register:** `/register` lets you pick patient, doctor or pharmacy. The password needs at least 8 characters and 3 of these 4: a lowercase letter, an uppercase letter, a number, a symbol. The page shows a strength meter (Too short, Weak, Good, Strong) and a checklist while you type, and only Good or Strong can be sent. The backend checks the same rule, so it can't be skipped (`VALIDATION_ERROR`). The password is hashed with argon2 and saved in `users.password_hash`. The plain password is never stored.
 2. **Log in:** the backend checks the password and sends back two tokens:
    - an **access token** (lasts 15 minutes). The frontend keeps it in memory and sends it as `Authorization: Bearer <token>`.
    - a **refresh token** (lasts 7 days) in an HttpOnly cookie, which page scripts can't read.
@@ -385,6 +513,24 @@ Files are saved under `backend/uploads/` (set `UPLOAD_DIR` in `.env` to change i
 4. **Protected routes:** `get_current_user` reads the access token. `require_admin` and `require_doctor` allow only that role.
 5. **Log out:** the cookie is cleared.
 6. **Blocked users** can't log in or refresh.
+7. **Two-step sign-in:** when it's on, the password alone doesn't log you in. See below.
+
+## How email codes and two-step sign-in work
+
+**Email codes (doctor sign-up)**
+
+1. `POST /auth/email-code` makes a random 6-digit code and emails it. Only a hash of it is saved. A new code can be asked for once a minute (`CODE_RECENTLY_SENT`), and asking again cancels the old one.
+2. A code lasts 10 minutes (`CODE_EXPIRED`) and allows 5 wrong tries (`TOO_MANY_ATTEMPTS`). The right code returns a signed `email_token` that proves the address for 30 minutes.
+3. Email goes out through the SMTP server in `.env` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`). With `SMTP_HOST` empty, nothing is sent and the email is printed in the backend console instead, which is handy while developing.
+
+**Two-step sign-in (authenticator app)**
+
+1. Setup makes a secret key and shows it as a QR code. Google Authenticator, Microsoft Authenticator or Authy turn it into a new 6-digit code every 30 seconds. Setup only finishes once the app's first code is right, so a bad scan can't lock anyone out.
+2. The key is stored encrypted (Fernet, with a key made from `JWT_SECRET`). Changing `JWT_SECRET` makes saved keys unreadable, so users would have to set up their app again.
+3. At login, a code from the current, previous or next 30 seconds is accepted, to allow for a phone clock that's a little off. A code can't be used twice.
+4. Setup also gives 8 one-time backup codes (like `a1b2-c3d4`) for when the phone is lost. Only hashes are kept. They can be replaced from the profile page.
+5. 5 wrong codes in a row lock two-step sign-in for 15 minutes (`MFA_LOCKED`).
+6. Doctors must use it (`MFA_REQUIRED_FOR_DOCTORS=true`). Doctors who signed up before this see a setup screen the next time they open the doctor portal (`MFA_SETUP_REQUIRED`), and can't turn it off. Patients and pharmacies can turn it on or off from their profile page.
 
 ## Files
 
@@ -395,7 +541,7 @@ backend/
     core/
       config.py              settings from .env
       security.py            password hashing, tokens
-      deps.py                get_db, get_current_user, role checks, current_doctor, verified_doctor
+      deps.py                get_db, get_current_user, role checks, current_doctor, verified_doctor, current_pharmacy, verified_pharmacy
       storage.py             save, send and delete uploaded files
       errors.py              AppError -> { "error": { "code", "message" } }
     db/
@@ -414,17 +560,21 @@ backend/
       dicom.py               dicom_studies, dicom_series and dicom_instances tables
       admin.py               admins table
       message.py             messages table
+      pharmacy.py            pharmacies table
+      shop.py                medicines, pharmacy_stock, orders and order_items tables
     schemas/
       auth.py                register, login, token shapes
       doctor.py              doctor sign-up, profile, review shapes
       patient.py             patient profile shapes
+      pharmacy.py            pharmacy sign-up, settings and locator shapes
+      shop.py                medicine, stock, order and payment shapes
       document.py, availability.py, appointment.py, consultation.py, report.py, dicom.py
       user.py                user shapes
       common.py              Page, date and blank-field helpers
     api/
       v1/
         router.py            collects every route file
-        auth.py              register (patient and doctor), login, refresh, logout
+        auth.py              register (patient, doctor and pharmacy), login, refresh, logout
         me.py                GET /users/me
         doctors.py           GET and PUT /doctors/me
         patients.py          GET and PUT /patients/me
@@ -435,10 +585,17 @@ backend/
         reports.py           patient reports and sharing
         messages.py          contacts, read and send messages
         dicom.py             scan study, series and image download
+        pharmacies.py        the live pharmacy locator
+        medicines.py         the public medicine shop
+        orders.py            a patient's orders and payments
+        pharmacy_portal.py   a pharmacy's profile, stock and orders
         admin/
           doctors.py         list, detail, approve or reject
           appointments.py    summary, list, and one appointment with its consultation
           patients.py        list, detail, block or unblock
+          pharmacies.py      list, add, approve or reject pharmacies
+          medicines.py       the catalogue
+          orders.py          every order
     services/
       slots.py               turns weekly hours into free slots (IST)
       appointments.py        shared lookups for doctors and appointments
@@ -448,9 +605,18 @@ backend/
       ai.py                  the chat, prescription and scan prompts
       messages.py            who can message whom, the contact list, reading a conversation
       calls.py               who may join a call, and passing WebRTC messages between the two browsers
+      places.py              calls Google Places (nearby and text search)
+      pharmacies.py          partner and Google results in one shape, distance, open now, merging
+      medicines.py           one catalogue entry per name and pack
+      orders.py              placing orders, prescriptions, statuses, putting stock back
+      payments.py            Razorpay orders and signature checks
   scripts/
     seed_users.py            creates the tables, sample users, and any missing doctor, patient and admin profiles
     create_admin.py          creates your admin account, or resets its password
+    create_shop_tables.py    adds the pharmacy role and creates the pharmacy, medicine and order tables
+    seed_medicines.py        adds a small starter medicine catalogue
+    seed_partners.py         adds 8 demo partner pharmacies with stock (--remove takes them out)
+    add_security_columns.py  adds the two-step sign-in columns and the email code and backup code tables
   tests/
     conftest.py
     integration/             one test file per area
@@ -471,6 +637,10 @@ Run these from the `backend` folder.
 2. Copy `.env.example` to `.env` and fill in:
    - `DATABASE_URL`: your MySQL details
    - `GEMINI_API_KEY`, `GEMINI_MODEL`: optional, for the AI features (see "How the AI works")
+   - `GOOGLE_MAPS_API_KEY`: optional, for live pharmacies (see "How the pharmacy locator works")
+   - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`: optional, for online payment (see "How ordering medicines works")
+   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`: optional, for sign-up email codes. Left empty, codes are printed in the backend console
+   - `MFA_REQUIRED_FOR_DOCTORS`: `true` makes every doctor use an authenticator app
    - `STUN_URLS`, `TURN_URL`, `TURN_USERNAME`, `TURN_PASSWORD`: optional, for video calls (see "How video consultations work")
    - `JWT_SECRET`: a long random string. Make one with:
 
@@ -485,7 +655,15 @@ Run these from the `backend` folder.
    .venv/Scripts/python -m pip install -e ".[dev]"
    .venv/Scripts/python -m scripts.seed_users
    .venv/Scripts/python -m scripts.create_admin
+   .venv/Scripts/python -m scripts.seed_medicines
+   .venv/Scripts/python -m scripts.seed_partners
    ```
+
+   `seed_partners` adds 8 approved demo partner pharmacies in Chandigarh, Mohali, Panchkula and Zirakpur. Their names end in "(Demo)" and their licence numbers start with `DEMO-`. Each one stocks most of the starter medicines, so you can try ordering. Like the sample users, the demo owners have no password. Remove them, with their stock and any orders placed with them, using `.venv/Scripts/python -m scripts.seed_partners --remove`.
+
+   If your database was made before two-step sign-in existed, run `.venv/Scripts/python -m scripts.add_security_columns` once. It adds the new `users` columns and creates the `email_codes` and `backup_codes` tables.
+
+   If your database was made before pharmacy accounts existed, run `.venv/Scripts/python -m scripts.create_shop_tables` once. It adds `pharmacy` to the user roles and creates the pharmacy, medicine and order tables.
 
    `create_admin` asks for an email and a password. The sample users have no password, so they can't log in. Register new accounts on the frontend's `/register` page.
 

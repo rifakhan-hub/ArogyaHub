@@ -1,7 +1,10 @@
+import re
+import time
 import zipfile
 from datetime import datetime, timedelta
 from io import BytesIO
 
+import pyotp
 import pytest
 from fastapi.testclient import TestClient
 from pydicom.dataset import FileDataset, FileMetaDataset
@@ -16,6 +19,7 @@ from app.core.security import hash_password
 from app.db.base import Base
 from app.main import app
 from app.models import Admin, Doctor, Role, User, VerificationStatus
+from app.services import otp
 from app.services.slots import IST
 
 PASSWORD = "test-password-123"
@@ -38,7 +42,19 @@ def doctor_profile(licence: str, status: VerificationStatus) -> dict:
 def uploads(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "UPLOAD_DIR", tmp_path / "uploads")
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(settings, "GOOGLE_MAPS_API_KEY", "")
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "")
+    monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "")
+    monkeypatch.setattr(settings, "MFA_REQUIRED_FOR_DOCTORS", False)
+    monkeypatch.setattr(settings, "SMTP_HOST", "")
     return tmp_path / "uploads"
+
+
+@pytest.fixture
+def outbox(monkeypatch):
+    sent = []
+    monkeypatch.setattr(otp, "send_email", lambda to, subject, body: sent.append({"to": to, "body": body}))
+    return sent
 
 
 @pytest.fixture
@@ -112,6 +128,29 @@ def patient(session):
 
 def login(client, email, password=PASSWORD):
     return client.post("/api/v1/auth/login", json={"email": email, "password": password})
+
+
+def last_code(outbox) -> str:
+    return re.search(r"\d{6}", outbox[-1]["body"]).group(0)
+
+
+def verify_email(client, outbox, email: str) -> str:
+    client.post("/api/v1/auth/email-code", json={"email": email})
+    res = client.post("/api/v1/auth/email-code/verify", json={"email": email, "code": last_code(outbox)})
+    return res.json()["email_token"]
+
+
+def next_code(secret: str) -> str:
+    return pyotp.TOTP(secret).at(time.time() + 30)
+
+
+def doctor_tokens(client, outbox, email: str) -> tuple[dict, str]:
+    email_token = verify_email(client, outbox, email)
+    setup = client.post("/api/v1/auth/register/doctor/mfa", json={"email_token": email_token}).json()
+    code = pyotp.TOTP(setup["secret"]).now()
+    body = {"setup_token": setup["setup_token"], "code": code}
+    mfa_token = client.post("/api/v1/auth/register/doctor/mfa/verify", json=body).json()["mfa_token"]
+    return {"email_token": email_token, "mfa_token": mfa_token}, setup["secret"]
 
 
 def tomorrow_ist():

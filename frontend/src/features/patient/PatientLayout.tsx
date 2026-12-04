@@ -3,6 +3,7 @@ import {
   FileText,
   LayoutDashboard,
   MessageSquare,
+  Package,
   Search,
   UserRound,
 } from "lucide-react";
@@ -14,6 +15,7 @@ const LINKS = [
   { to: "/patient/appointments", label: "Appointments", icon: CalendarCheck },
   { to: "/patient/messages", label: "Messages", icon: MessageSquare },
   { to: "/patient/reports", label: "Reports", icon: FileText },
+  { to: "/patient/orders", label: "Orders", icon: Package },
   { to: "/patient/doctors", label: "Find a doctor", icon: Search },
   { to: "/patient/profile", label: "Profile", icon: UserRound },
 ];

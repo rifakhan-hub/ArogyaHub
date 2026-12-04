@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { DetailList } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { formatDate } from "@/lib/dates";
+import { SecurityCard } from "@/features/security/SecurityCard";
 import { formatINR } from "@/lib/format";
 import { DocumentsSection } from "./DocumentsSection";
 import { useDoctorData } from "./DoctorLayout";
@@ -40,6 +41,9 @@ export default function DoctorProfilePage() {
         {profile.bio && <p className="text-body text-muted">{profile.bio}</p>}
       </Card>
       <DocumentsSection canDelete={false} />
+      <div className="mt-6">
+        <SecurityCard />
+      </div>
     </>
   );
 }

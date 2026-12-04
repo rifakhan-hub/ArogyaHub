@@ -14,6 +14,7 @@ import { Input, Select, Textarea } from "@/components/ui/Input";
 import { DetailList } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Spinner } from "@/components/ui/Spinner";
+import { SecurityCard } from "@/features/security/SecurityCard";
 import { useApi } from "@/hooks/useApi";
 import { formatDate } from "@/lib/dates";
 import { isPhone } from "@/lib/validators";
@@ -71,7 +72,7 @@ export default function PatientProfilePage() {
             </div>
           </div>
           <section className="flex flex-col gap-2">
-            <h2 className="text-small font-semibold text-subtle">Account</h2>
+            <h2 className="text-small text-subtle font-semibold">Account</h2>
             <DetailList
               items={[
                 ["Email", patient.email],
@@ -82,7 +83,7 @@ export default function PatientProfilePage() {
             />
           </section>
           <section className="flex flex-col gap-2">
-            <h2 className="text-small font-semibold text-subtle">Health details</h2>
+            <h2 className="text-small text-subtle font-semibold">Health details</h2>
             <DetailList
               items={[
                 ["Date of birth", patient.date_of_birth ? formatDate(patient.date_of_birth) : "—"],
@@ -94,11 +95,22 @@ export default function PatientProfilePage() {
           </section>
         </Card>
       )}
+      <div className="mt-6">
+        <SecurityCard />
+      </div>
     </>
   );
 }
 
-function ProfileForm({ patient, onCancel, onSaved }: { patient: Patient; onCancel: () => void; onSaved: () => void }) {
+function ProfileForm({
+  patient,
+  onCancel,
+  onSaved,
+}: {
+  patient: Patient;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
   const [form, setForm] = useState({
     name: patient.name,
     phone: patient.phone ?? "",
@@ -108,17 +120,26 @@ function ProfileForm({ patient, onCancel, onSaved }: { patient: Patient; onCance
     blood_group: patient.blood_group ?? "",
     allergies: patient.allergies ?? "",
   });
-  const [errors, setErrors] = useState<{ name?: string; phone?: string; date_of_birth?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; date_of_birth?: string }>(
+    {},
+  );
   const [saving, setSaving] = useState(false);
 
-  const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const set = (key: keyof typeof form) => (value: string) =>
+    setForm((f) => ({ ...f, [key]: value }));
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const found = {
       name: form.name.trim().length < 2 ? "Enter your full name" : undefined,
-      phone: form.phone.trim() && !isPhone(form.phone) ? "Use 10 to 15 digits, with an optional + at the start" : undefined,
-      date_of_birth: form.date_of_birth && new Date(form.date_of_birth) > new Date() ? "This date is in the future" : undefined,
+      phone:
+        form.phone.trim() && !isPhone(form.phone)
+          ? "Use 10 to 15 digits, with an optional + at the start"
+          : undefined,
+      date_of_birth:
+        form.date_of_birth && new Date(form.date_of_birth) > new Date()
+          ? "This date is in the future"
+          : undefined,
     };
     setErrors(found);
     if (found.name || found.phone || found.date_of_birth) return;
@@ -159,7 +180,11 @@ function ProfileForm({ patient, onCancel, onSaved }: { patient: Patient; onCance
             <Input value={form.city} onChange={(e) => set("city")(e.target.value)} />
           </Field>
           <Field label="Date of birth" id="date_of_birth" optional error={errors.date_of_birth}>
-            <Input type="date" value={form.date_of_birth} onChange={(e) => set("date_of_birth")(e.target.value)} />
+            <Input
+              type="date"
+              value={form.date_of_birth}
+              onChange={(e) => set("date_of_birth")(e.target.value)}
+            />
           </Field>
           <Field label="Gender" id="gender" optional>
             <Select value={form.gender} onChange={set("gender")} options={GENDERS} />
@@ -173,7 +198,11 @@ function ProfileForm({ patient, onCancel, onSaved }: { patient: Patient; onCance
           </Field>
         </div>
         <Field label="Allergies" id="allergies" optional hint="Medicines or foods you react to">
-          <Textarea rows={3} value={form.allergies} onChange={(e) => set("allergies")(e.target.value)} />
+          <Textarea
+            rows={3}
+            value={form.allergies}
+            onChange={(e) => set("allergies")(e.target.value)}
+          />
         </Field>
         <div className="flex gap-2">
           <Button type="submit" loading={saving}>

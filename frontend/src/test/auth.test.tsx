@@ -1,10 +1,10 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AccountInput } from "@/api/types";
 import { renderApp } from "./render";
-import { server } from "./server";
+import { APP_CODE, BACKUP_CODES, PASSWORD as SERVER_PASSWORD, server } from "./server";
 
 const URL = "*/api/v1/auth/register";
 const PASSWORD = "Strong-pass-123";
@@ -25,11 +25,20 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("register", () => {
-  it("shows the patient and doctor forms side by side", async () => {
-    renderApp("/register");
+  it("starts with the patient form and switches by account type", async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp("/register");
     expect(await screen.findByRole("heading", { name: "Create your account" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "I'm a patient" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "I'm a doctor" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^patient/i })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await user.click(screen.getByRole("button", { name: /^doctor/i }));
+    expect(await screen.findByRole("region", { name: "I'm a doctor" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "I'm a patient" })).not.toBeInTheDocument();
+    expect(router.state.location.search).toBe("?role=doctor");
   });
 
   it("creates an account and shows a welcome message", async () => {
@@ -148,6 +157,7 @@ describe("login", () => {
     role: "patient",
     is_active: true,
     is_email_verified: false,
+    mfa_enabled: false,
     blocked_reason: null,
     created_at: new Date().toISOString(),
     last_login_at: null,
@@ -172,6 +182,52 @@ describe("login", () => {
     await user.click(screen.getByRole("link", { name: "Log out" }));
     expect(await screen.findByRole("link", { name: "Sign up" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
+  });
+
+  it("asks for an authenticator code when two-step sign-in is on", async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp("/login");
+
+    await user.type(await screen.findByLabelText("Email"), "mehta@example.com");
+    await user.type(screen.getByLabelText("Password"), SERVER_PASSWORD);
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Two-step verification" }),
+    ).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Authenticator code, digit 1 of 6"), "111111");
+    expect(await screen.findByText(/that code isn't right/i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Authenticator code, digit 1 of 6"), APP_CODE);
+    expect(await screen.findByRole("heading", { name: /welcome, dr/i })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/doctor");
+  });
+
+  it("accepts a backup code instead", async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp("/login");
+
+    await user.type(await screen.findByLabelText("Email"), "mehta@example.com");
+    await user.type(screen.getByLabelText("Password"), SERVER_PASSWORD);
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    await user.click(await screen.findByRole("button", { name: "Use a backup code instead" }));
+    await user.type(screen.getByLabelText("Backup code"), BACKUP_CODES[0]);
+    await user.click(screen.getByRole("button", { name: "Verify and log in" }));
+
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/doctor"));
+  });
+
+  it("goes back to the password step", async () => {
+    const user = userEvent.setup();
+    renderApp("/login");
+
+    await user.type(await screen.findByLabelText("Email"), "mehta@example.com");
+    await user.type(screen.getByLabelText("Password"), SERVER_PASSWORD);
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    await user.click(await screen.findByRole("button", { name: "Back" }));
+
+    expect(screen.getByRole("heading", { name: "Log in to AarogyaHub" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveValue("mehta@example.com");
   });
 
   it("fills in the email after registering", async () => {

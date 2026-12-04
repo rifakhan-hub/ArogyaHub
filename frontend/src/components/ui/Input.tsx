@@ -1,7 +1,7 @@
 import { ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-const fieldClass =
+export const fieldClass =
   "w-full rounded-lg border border-border-strong bg-surface text-body text-text shadow-1 placeholder:text-subtle transition-[border-color,box-shadow] duration-200 hover:border-primary/50 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:bg-surface-muted aria-[invalid=true]:border-danger aria-[invalid=true]:focus-visible:ring-danger/15";
 
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
