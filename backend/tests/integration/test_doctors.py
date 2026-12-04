@@ -1,6 +1,6 @@
 from app.core.security import hash_password
 from app.models import Role, User
-from tests.conftest import PASSWORD, logged_in, login
+from tests.conftest import PASSWORD, doctor_tokens, logged_in, login, next_code
 
 REGISTER = "/api/v1/auth/register/doctor"
 
@@ -33,31 +33,52 @@ PROFILE = {
 }
 
 
-def test_register_doctor_creates_a_pending_profile(client):
-    res = client.post(REGISTER, json=NEW_DOCTOR)
+def sign_up(client, outbox, changes=None):
+    tokens, secret = doctor_tokens(client, outbox, "kavya.rao@example.com")
+    return client.post(REGISTER, json={**NEW_DOCTOR, **tokens, **(changes or {})}), secret
+
+
+def test_register_doctor_creates_a_pending_profile(client, outbox):
+    res, _ = sign_up(client, outbox)
     assert res.status_code == 201
-    doctor = res.json()
-    assert doctor["email"] == "kavya.rao@example.com"
-    assert doctor["specialization"] == "Paediatrics"
-    assert doctor["verification_status"] == "pending"
+    body = res.json()
+    assert body["doctor"]["email"] == "kavya.rao@example.com"
+    assert body["doctor"]["specialization"] == "Paediatrics"
+    assert body["doctor"]["verification_status"] == "pending"
+    assert len(body["backup_codes"]) == 8
     assert "password" not in res.text
 
 
-def test_pending_doctor_can_log_in_and_see_their_status(client):
-    client.post(REGISTER, json=NEW_DOCTOR)
-    token = login(client, "kavya.rao@example.com", "Strong-pass-123").json()["access_token"]
-    me = client.get("/api/v1/doctors/me", headers={"Authorization": f"Bearer {token}"})
+def test_pending_doctor_can_log_in_and_see_their_status(client, outbox):
+    _, secret = sign_up(client, outbox)
+    challenge = login(client, "kavya.rao@example.com", "Strong-pass-123").json()
+    assert challenge["mfa_required"] is True
+
+    body = {"mfa_token": challenge["mfa_token"], "code": next_code(secret)}
+    signed_in = client.post("/api/v1/auth/login/mfa", json=body).json()
+    assert signed_in["user"]["mfa_enabled"] is True
+    assert signed_in["user"]["is_email_verified"] is True
+
+    me = client.get("/api/v1/doctors/me", headers={"Authorization": f"Bearer {signed_in['access_token']}"})
     assert me.status_code == 200
     assert me.json()["verification_status"] == "pending"
     assert me.json()["license_number"] == "PMC-9090"
 
 
-def test_register_doctor_rejects_a_used_licence_or_email(client):
-    used_licence = client.post(REGISTER, json={**NEW_DOCTOR, "license_number": "PMC-1001"})
+def test_register_doctor_rejects_a_used_licence_or_email(client, outbox):
+    used_licence, _ = sign_up(client, outbox, {"license_number": "PMC-1001"})
     assert used_licence.json()["error"]["code"] == "LICENSE_TAKEN"
 
-    used_email = client.post(REGISTER, json={**NEW_DOCTOR, "email": "mehta@test.in"})
+    used_email = client.post("/api/v1/auth/email-code", json={"email": "mehta@test.in"})
     assert used_email.json()["error"]["code"] == "EMAIL_TAKEN"
+
+
+def test_register_doctor_needs_a_verified_email_and_authenticator(client, outbox):
+    missing = client.post(REGISTER, json={**NEW_DOCTOR, "email_token": "x", "mfa_token": "y"})
+    assert missing.json()["error"]["code"] == "EMAIL_NOT_VERIFIED"
+
+    other, _ = sign_up(client, outbox, {"email": "someone.else@example.com"})
+    assert other.json()["error"]["code"] == "VERIFICATION_REQUIRED"
 
 
 def test_register_doctor_checks_each_field(client):
@@ -69,7 +90,7 @@ def test_register_doctor_checks_each_field(client):
         {"qualifications": ""},
         {"password": "short"},
     ):
-        res = client.post(REGISTER, json={**NEW_DOCTOR, **bad})
+        res = client.post(REGISTER, json={**NEW_DOCTOR, "email_token": "x", "mfa_token": "y", **bad})
         assert res.status_code == 422, bad
 
 

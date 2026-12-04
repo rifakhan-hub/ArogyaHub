@@ -1,4 +1,14 @@
-import { BookOpenText, CalendarClock, LayoutDashboard, ScrollText, Stethoscope, UsersRound } from "lucide-react";
+import {
+  BookOpenText,
+  CalendarClock,
+  LayoutDashboard,
+  Package,
+  Pill,
+  ScrollText,
+  Stethoscope,
+  Store,
+  UsersRound,
+} from "lucide-react";
 import { NavLink } from "react-router";
 import type { Doctor, Paginated } from "@/api/types";
 import { Logo } from "@/components/ui/Logo";
@@ -10,15 +20,20 @@ const NAV_ITEMS = [
   { to: "/admin/doctors", label: "Doctors", icon: Stethoscope },
   { to: "/admin/patients", label: "Patients", icon: UsersRound },
   { to: "/admin/appointments", label: "Appointments", icon: CalendarClock },
+  { to: "/admin/pharmacies", label: "Pharmacies", icon: Store },
+  { to: "/admin/medicines", label: "Medicines", icon: Pill },
+  { to: "/admin/orders", label: "Orders", icon: Package },
   { to: "/admin/kb", label: "Knowledge base", icon: BookOpenText },
   { to: "/admin/audit", label: "Audit log", icon: ScrollText },
 ];
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const pending = useApi<Paginated<Doctor>>("/admin/doctors", { status: "pending", page_size: 1 }).data?.total ?? 0;
+  const pending =
+    useApi<Paginated<Doctor>>("/admin/doctors", { status: "pending", page_size: 1 }).data?.total ??
+    0;
 
   return (
-    <div className="flex h-full flex-col bg-nav">
+    <div className="bg-nav flex h-full flex-col">
       <div className="flex h-16 items-center px-5">
         <Logo />
       </div>
@@ -33,7 +48,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
-                    "flex h-10 items-center gap-3 rounded-md px-3 text-body font-medium transition-colors hover:bg-nav-hover hover:text-nav-text",
+                    "text-body hover:bg-nav-hover hover:text-nav-text flex h-10 items-center gap-3 rounded-md px-3 font-medium transition-colors",
                     isActive ? "bg-nav-active text-nav-text" : "text-nav-muted",
                   )
                 }
@@ -41,7 +56,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 <Icon className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />
                 <span className="truncate">{label}</span>
                 {label === "Doctors" && pending > 0 && (
-                  <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-haldi-400 px-1.5 text-caption font-semibold text-stone-900 tabular">
+                  <span className="bg-haldi-400 text-caption tabular ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 font-semibold text-stone-900">
                     {pending}
                     <span className="sr-only"> pending</span>
                   </span>
@@ -51,7 +66,6 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           ))}
         </ul>
       </nav>
-
     </div>
   );
 }

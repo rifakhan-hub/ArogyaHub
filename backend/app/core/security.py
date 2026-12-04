@@ -43,6 +43,18 @@ def read_token(token: str, token_type: str) -> int | None:
     return int(payload["sub"])
 
 
+def create_purpose_token(purpose: str, claims: dict, minutes: int) -> str:
+    return _create_token({**claims, "type": purpose}, timedelta(minutes=minutes))
+
+
+def read_purpose_token(token: str, purpose: str) -> dict | None:
+    try:
+        payload = jwt.decode(token, settings.JWT_SECRET, algorithms=["HS256"])
+    except jwt.PyJWTError:
+        return None
+    return payload if payload.get("type") == purpose else None
+
+
 def _create_token(claims: dict, lifetime: timedelta) -> str:
     now = datetime.now(UTC)
     return jwt.encode({**claims, "iat": now, "exp": now + lifetime}, settings.JWT_SECRET, algorithm="HS256")

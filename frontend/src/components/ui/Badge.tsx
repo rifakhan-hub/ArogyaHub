@@ -17,11 +17,14 @@ export function Badge({ tone, children }: { tone: Tone; children: React.ReactNod
   return (
     <span
       className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-caption font-medium",
+        "text-caption inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 font-medium whitespace-nowrap",
         tones[tone],
       )}
     >
-      <span aria-hidden className={cn("size-1.5 rounded-full bg-current", tone === "live" && "animate-live-pulse")} />
+      <span
+        aria-hidden
+        className={cn("size-1.5 rounded-full bg-current", tone === "live" && "animate-live-pulse")}
+      />
       {children}
     </span>
   );
@@ -45,6 +48,7 @@ export const ROLE_LABELS: Record<Role | "visitor", string> = {
   patient: "Patient",
   doctor: "Doctor",
   admin: "Admin",
+  pharmacy: "Pharmacy",
   visitor: "Visitor",
 };
 
@@ -62,7 +66,12 @@ const appointmentTones: Record<AppointmentStatus, Tone> = {
   no_show: "warning",
 };
 
-const roleTones: Record<Role, Tone> = { patient: "success", doctor: "info", admin: "admin" };
+const roleTones: Record<Role, Tone> = {
+  patient: "success",
+  doctor: "info",
+  admin: "admin",
+  pharmacy: "warning",
+};
 
 export function VerificationBadge({ status }: { status: VerificationStatus }) {
   return <Badge tone={verificationTones[status]}>{VERIFICATION_LABELS[status]}</Badge>;

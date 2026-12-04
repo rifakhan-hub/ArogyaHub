@@ -14,6 +14,7 @@ import { MessagesWidget } from "@/features/portal/MessagesWidget";
 import { SidebarLayout } from "@/features/portal/SidebarLayout";
 import { useApi } from "@/hooks/useApi";
 import { DoctorStatusScreen } from "./DoctorStatusScreen";
+import { MfaRequiredScreen } from "./MfaRequiredScreen";
 
 export interface DoctorData {
   profile: Doctor;
@@ -35,6 +36,7 @@ const LINKS = [
 export function DoctorLayout() {
   const { data: profile, error, reload } = useApi<Doctor>("/doctors/me");
 
+  if (error?.code === "MFA_SETUP_REQUIRED") return <MfaRequiredScreen onDone={reload} />;
   if (error?.code === "NO_DOCTOR_PROFILE")
     return <DoctorStatusScreen doctor={null} onUpdated={reload} />;
   if (error) {

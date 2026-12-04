@@ -17,6 +17,7 @@ class UserOut(BaseModel):
     role: Role
     is_active: bool
     is_email_verified: bool
+    mfa_enabled: bool
     blocked_reason: str | None
     created_at: datetime
     last_login_at: datetime | None

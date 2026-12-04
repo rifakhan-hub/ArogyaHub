@@ -1,11 +1,12 @@
 import { createContext, useEffect, useState } from "react";
-import { login, logout, refresh } from "@/api/auth";
+import { type LoginResult, login, loginWithCode, logout, refresh } from "@/api/auth";
 import type { User } from "@/api/types";
 
 interface AuthValue {
   user: User | null;
   checking: boolean;
-  signIn: (email: string, password: string) => Promise<User>;
+  signIn: (email: string, password: string) => Promise<LoginResult>;
+  finishSignIn: (mfaToken: string, code: string) => Promise<User>;
   signOut: () => Promise<void>;
 }
 
@@ -27,7 +28,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   async function signIn(email: string, password: string) {
-    const signedIn = await login(email, password);
+    const result = await login(email, password);
+    if ("user" in result) setUser(result.user);
+    return result;
+  }
+
+  async function finishSignIn(mfaToken: string, code: string) {
+    const signedIn = await loginWithCode(mfaToken, code);
     setUser(signedIn);
     return signedIn;
   }
@@ -37,5 +44,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }
 
-  return <AuthContext.Provider value={{ user, checking, signIn, signOut }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, checking, signIn, finishSignIn, signOut }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }

@@ -11,6 +11,7 @@ import { ForDoctors } from "./ForDoctors";
 import { Hero } from "./Hero";
 import { HowItWorks } from "./HowItWorks";
 import { PublicFooter } from "./PublicFooter";
+import { PharmacyLocator } from "./PharmacyLocator";
 import { PublicHeader } from "./PublicHeader";
 import { Stats } from "./Stats";
 
@@ -57,6 +58,7 @@ export default function HomePage() {
             setSpeciality("");
           }}
         />
+        <PharmacyLocator />
         <HowItWorks />
         <Stats />
         <Features />

@@ -1,14 +1,14 @@
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import current_doctor, get_current_user, get_db, require_patient
 from app.core.errors import AppError
 from app.core.storage import delete_file, save_upload, send_file
-from app.models import Doctor, Report, ReportShare, ReportType, User
+from app.models import Doctor, Order, Report, ReportShare, ReportType, User
 from app.schemas.report import ReportOut, SharedReportOut, ShareRequest
 from app.services.appointments import find_listed_doctor
 from app.services.dicom import read_study
@@ -74,6 +74,7 @@ def open_report(report_id: int, user: User = Depends(get_current_user), db: Sess
 @router.delete("/{report_id}", status_code=204)
 def delete_report(report_id: int, patient: User = Depends(require_patient), db: Session = Depends(get_db)):
     report = find_own_report(db, report_id, patient)
+    db.execute(update(Order).where(Order.prescription_report_id == report.id).values(prescription_report_id=None))
     db.delete(report)
     db.commit()
     delete_file(report.storage_path)

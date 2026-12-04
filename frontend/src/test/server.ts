@@ -9,13 +9,30 @@ import type {
   ConsultationReport,
   Doctor,
   DoctorDocument,
+  Offer,
+  Order,
+  OrderInput,
+  PartnerPharmacy,
   Patient,
+  Pharmacy,
   Report,
+  ShopMedicine,
+  ShopMedicineInput,
+  StockItem,
   Role,
   User,
 } from "@/api/types";
 
 export const PASSWORD = "test-password-1";
+export const EMAIL_CODE = "123456";
+export const APP_CODE = "654321";
+export const BACKUP_CODES = Array.from({ length: 8 }, (_, i) => `a1b2-c3d${i}`);
+export const MFA_SETUP = {
+  secret: "JBSWY3DPEHPK3PXP",
+  uri: "otpauth://totp/AarogyaHub:kavya%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=AarogyaHub",
+  qr_code: "data:image/svg+xml;base64,PHN2Zy8+",
+  setup_token: "setup-token",
+};
 const API = "*/api/v1";
 
 function makeUser(id: string, name: string, email: string, role: Role): User {
@@ -28,6 +45,7 @@ function makeUser(id: string, name: string, email: string, role: Role): User {
     role,
     is_active: true,
     is_email_verified: true,
+    mfa_enabled: role === "doctor",
     blocked_reason: null,
     created_at: "2026-09-01T05:00:00Z",
     last_login_at: null,
@@ -70,6 +88,11 @@ export let documents: DoctorDocument[] = [];
 export let consultationReports: Record<string, ConsultationReport> = {};
 export let aiSuggestions: AiSuggestion[] = [];
 export let chats: Record<string, ChatMessage[]> = {};
+export let pharmacies: Pharmacy[] = [];
+export let partners: PartnerPharmacy[] = [];
+export let medicines: ShopMedicine[] = [];
+export let stock: StockItem[] = [];
+export let orders: Order[] = [];
 let sessionUserId: string | null = null;
 let nextId = 100;
 
@@ -115,12 +138,45 @@ function makeAppointment(
 
 export function resetData() {
   aiSuggestions = [];
+  pharmacies = [
+    makePharmacy("partner-70", "Care Plus Pharmacy", "partner", {
+      partner_id: "70",
+      open_now: true,
+      delivery_fee: 30,
+      distance_km: 0.4,
+    }),
+    makePharmacy("g-71", "City Chemist", "google", {
+      open_now: null,
+      rating: 4.2,
+      rating_count: 87,
+      distance_km: 1.2,
+    }),
+    makePharmacy("g-72", "Night Owl Medicos", "google", {
+      open_now: true,
+      hours: "Open 24 hours",
+      distance_km: 2.5,
+    }),
+  ];
+  partners = [
+    makePartner("70", "Care Plus Pharmacy", "verified"),
+    makePartner("73", "Lake Pharmacy", "pending"),
+  ];
+  medicines = [
+    makeMedicine("80", "Paracetamol 500", false, { lowest_price: 25, pharmacy_count: 1 }),
+    makeMedicine("81", "Amoxicillin 500", true, { mrp: 120, lowest_price: 110, pharmacy_count: 1 }),
+  ];
+  stock = [
+    { id: "90", medicine: medicines[0], price: 25, quantity: 20, updated_at: at(-60) },
+    { id: "91", medicine: medicines[1], price: 110, quantity: 4, updated_at: at(-60) },
+  ];
+  orders = [];
   users = [
     makeUser("1", "Admin", "admin@aarogyahub.in", "admin"),
     makeUser("2", "Priya Sharma", "priya@example.com", "patient"),
     makeUser("3", "Rahul Verma", "rahul@example.com", "patient"),
     makeUser("4", "Dr. Anjali Mehta", "mehta@example.com", "doctor"),
     makeUser("5", "Dr. Ravi Kapoor", "kapoor@example.com", "doctor"),
+    makeUser("6", "Ramesh Kumar", "careplus@example.com", "pharmacy"),
   ];
   doctors = [makeDoctor("10", users[3], "verified"), makeDoctor("11", users[4], "pending")];
   health = {
@@ -207,6 +263,161 @@ const page = <T>(items: T[]) => ({ items, total: items.length, page: 1, page_siz
 const EMPTY_HEALTH = { date_of_birth: null, gender: null, blood_group: null, allergies: null };
 const patientOut = (user: User): Patient => ({ ...user, ...EMPTY_HEALTH, ...health[user.id] });
 
+function makePharmacy(
+  id: string,
+  name: string,
+  source: Pharmacy["source"],
+  extra: Partial<Pharmacy>,
+): Pharmacy {
+  return {
+    id,
+    source,
+    partner_id: null,
+    name,
+    address: "Sector 17, Chandigarh 160017",
+    phone: "+919800000010",
+    latitude: 30.74,
+    longitude: 76.78,
+    open_now: null,
+    hours: source === "partner" ? "09:00 – 21:00" : null,
+    rating: null,
+    rating_count: null,
+    maps_url: `https://maps.google.com/?q=${id}`,
+    delivery_fee: null,
+    distance_km: null,
+    ...extra,
+  };
+}
+
+function makePartner(
+  id: string,
+  name: string,
+  status: PartnerPharmacy["verification_status"],
+): PartnerPharmacy {
+  return {
+    id,
+    owner_name: "Ramesh Kumar",
+    email: "careplus@example.com",
+    name,
+    drug_licence_number: `PB-CHD-${id}`,
+    gstin: null,
+    address: "SCO 12, Sector 17-C",
+    city: "Chandigarh",
+    pincode: "160017",
+    phone: "+919800000010",
+    latitude: 30.74,
+    longitude: 76.78,
+    open_24_hours: false,
+    opens_at: "09:00:00",
+    closes_at: "21:00:00",
+    delivery_fee: 30,
+    min_order: 100,
+    verification_status: status,
+    rejection_reason: null,
+    created_at: at(-60 * 24),
+    reviewed_at: null,
+  };
+}
+
+function makeMedicine(
+  id: string,
+  name: string,
+  rx: boolean,
+  extra: Partial<ShopMedicine> = {},
+): ShopMedicine {
+  return {
+    id,
+    name,
+    composition: `${name} mg`,
+    form: "Tablet",
+    pack: "Strip of 10",
+    manufacturer: null,
+    mrp: 30,
+    prescription_required: rx,
+    description: null,
+    is_active: true,
+    lowest_price: null,
+    pharmacy_count: 0,
+    ...extra,
+  };
+}
+
+function offerFor(item: StockItem): Offer {
+  const partner = partners[0];
+  return {
+    stock_id: item.id,
+    pharmacy_id: partner.id,
+    pharmacy_name: partner.name,
+    address: `${partner.address}, ${partner.city}`,
+    open_now: true,
+    delivery_fee: partner.delivery_fee,
+    min_order: partner.min_order,
+    price: item.price,
+    quantity: item.quantity,
+    distance_km: null,
+  };
+}
+
+const CONSULTATION_RX = {
+  kind: "consultation" as const,
+  id: "22",
+  label: "Dr. Anjali Mehta, 25 Nov 2026",
+  medicines: ["Cetirizine 10 mg"],
+};
+
+function makeOrder(body: OrderInput): Order {
+  const items = body.items.map((line) => {
+    const item = stock.find((s) => s.medicine.id === String(line.medicine_id))!;
+    return {
+      medicine_id: item.medicine.id,
+      name: item.medicine.name,
+      pack: item.medicine.pack,
+      price: item.price,
+      quantity: line.quantity,
+      prescription_required: item.medicine.prescription_required,
+    };
+  });
+  const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const partner = partners[0];
+  return {
+    id: newId(),
+    status: "placed",
+    payment_method: body.payment_method,
+    payment_status: "pending",
+    subtotal,
+    delivery_fee: partner.delivery_fee,
+    total: subtotal + partner.delivery_fee,
+    pharmacy_id: partner.id,
+    pharmacy_name: partner.name,
+    pharmacy_phone: partner.phone,
+    patient_name: "Priya Sharma",
+    delivery_name: body.delivery_name,
+    delivery_phone: body.delivery_phone,
+    delivery_address: body.delivery_address,
+    delivery_city: body.delivery_city,
+    delivery_pincode: body.delivery_pincode,
+    reject_reason: null,
+    items,
+    prescription: body.prescription_appointment_id ? CONSULTATION_RX : null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+}
+
+const ORDER_GROUPS: Record<string, Order["status"][]> = {
+  new: ["placed"],
+  active: ["confirmed", "packed", "out_for_delivery"],
+  done: ["delivered", "cancelled", "rejected"],
+};
+
+const NEXT_STATUS: Record<string, Order["status"]> = {
+  confirm: "confirmed",
+  reject: "rejected",
+  pack: "packed",
+  dispatch: "out_for_delivery",
+  deliver: "delivered",
+};
+
 function addSuggestion(kind: AiSuggestion["kind"], content: AiSuggestion["content"]) {
   const suggestion: AiSuggestion = {
     id: newId(),
@@ -287,6 +498,174 @@ export const handlers = [
     return HttpResponse.json(message, { status: 201 });
   }),
 
+  http.get(`${API}/pharmacies/nearby`, () => HttpResponse.json({ items: pharmacies, live: true })),
+
+  http.get(`${API}/pharmacies`, ({ request }) => {
+    const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+    const found = q
+      ? pharmacies.filter((p) => `${p.name} ${p.address}`.toLowerCase().includes(q))
+      : pharmacies.filter((p) => p.source === "partner");
+    return HttpResponse.json({
+      items: found.map((p) => ({ ...p, distance_km: null })),
+      live: true,
+    });
+  }),
+
+  http.post(`${API}/auth/register/pharmacy`, async ({ request }) => {
+    const body = (await request.json()) as { pharmacy_name: string; drug_licence_number: string };
+    if (partners.some((p) => p.drug_licence_number === body.drug_licence_number)) {
+      return fail(409, "LICENCE_TAKEN", "Another pharmacy has already registered this licence.");
+    }
+    const partner = { ...makePartner(newId(), body.pharmacy_name, "pending"), ...body };
+    partners.push(partner);
+    return HttpResponse.json(partner, { status: 201 });
+  }),
+
+  http.get(`${API}/admin/pharmacies`, ({ request }) => {
+    const status = new URL(request.url).searchParams.get("status");
+    return HttpResponse.json(
+      page(partners.filter((p) => !status || p.verification_status === status)),
+    );
+  }),
+
+  http.post(`${API}/admin/pharmacies`, async ({ request }) => {
+    const body = (await request.json()) as { name: string; pharmacy_name: string };
+    const partner = {
+      ...makePartner(newId(), body.pharmacy_name, "verified"),
+      owner_name: body.name,
+    };
+    partners.push(partner);
+    return HttpResponse.json(partner, { status: 201 });
+  }),
+
+  http.post(`${API}/admin/pharmacies/:id/verify`, async ({ params, request }) => {
+    const body = (await request.json()) as { action: string; reason?: string };
+    const partner = partners.find((p) => p.id === params.id)!;
+    partner.verification_status = body.action === "approve" ? "verified" : "rejected";
+    partner.rejection_reason = body.reason ?? null;
+    return HttpResponse.json(partner);
+  }),
+
+  http.get(`${API}/pharmacy/me`, () => HttpResponse.json(partners[0])),
+
+  http.put(`${API}/pharmacy/me`, async ({ request }) => {
+    Object.assign(partners[0], await request.json());
+    return HttpResponse.json(partners[0]);
+  }),
+
+  http.get(`${API}/pharmacy/me/stock`, ({ request }) => {
+    const low = new URL(request.url).searchParams.get("low") === "true";
+    return HttpResponse.json(stock.filter((s) => !low || s.quantity < 10));
+  }),
+
+  http.post(`${API}/pharmacy/me/stock`, async ({ request }) => {
+    const body = (await request.json()) as { medicine_id: number; price: number; quantity: number };
+    const medicine = medicines.find((m) => m.id === String(body.medicine_id))!;
+    const item = {
+      id: newId(),
+      medicine,
+      price: body.price,
+      quantity: body.quantity,
+      updated_at: at(0),
+    };
+    stock.push(item);
+    return HttpResponse.json(item, { status: 201 });
+  }),
+
+  http.put(`${API}/pharmacy/me/stock/:id`, async ({ params, request }) => {
+    const item = stock.find((s) => s.id === params.id)!;
+    Object.assign(item, await request.json());
+    return HttpResponse.json(item);
+  }),
+
+  http.delete(`${API}/pharmacy/me/stock/:id`, ({ params }) => {
+    stock = stock.filter((s) => s.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post(`${API}/pharmacy/me/medicines`, async ({ request }) => {
+    const body = (await request.json()) as ShopMedicineInput;
+    const medicine = { ...makeMedicine(newId(), body.name, body.prescription_required), ...body };
+    medicines.push(medicine);
+    return HttpResponse.json(medicine, { status: 201 });
+  }),
+
+  http.get(`${API}/pharmacy/me/orders`, ({ request }) => {
+    const group = new URL(request.url).searchParams.get("group") ?? "new";
+    return HttpResponse.json(page(orders.filter((o) => ORDER_GROUPS[group].includes(o.status))));
+  }),
+
+  http.post(`${API}/pharmacy/me/orders/:id/status`, async ({ params, request }) => {
+    const body = (await request.json()) as { action: string; reason?: string };
+    const order = orders.find((o) => o.id === params.id)!;
+    order.status = NEXT_STATUS[body.action];
+    if (body.action === "reject") order.reject_reason = body.reason ?? null;
+    if (body.action === "deliver" && order.payment_method === "cod") order.payment_status = "paid";
+    return HttpResponse.json(order);
+  }),
+
+  http.get(`${API}/medicines`, ({ request }) => {
+    const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+    const found = medicines.filter((m) => `${m.name} ${m.composition}`.toLowerCase().includes(q));
+    return HttpResponse.json(page(found));
+  }),
+
+  http.get(`${API}/medicines/:id`, ({ params }) => {
+    const medicine = medicines.find((m) => m.id === params.id);
+    if (!medicine) return fail(404, "NOT_FOUND", "We could not find that medicine.");
+    const offers = stock
+      .filter((s) => s.medicine.id === medicine.id && s.quantity > 0)
+      .map(offerFor);
+    return HttpResponse.json({ ...medicine, offers });
+  }),
+
+  http.get(`${API}/orders/checkout-options`, () =>
+    HttpResponse.json({ online_payment: false, prescriptions: [CONSULTATION_RX] }),
+  ),
+
+  http.post(`${API}/orders`, async ({ request }) => {
+    const body = (await request.json()) as OrderInput;
+    const order = makeOrder(body);
+    const needsPrescription = order.items.some((i) => i.prescription_required);
+    if (needsPrescription && !body.prescription_appointment_id && !body.prescription_report_id) {
+      return fail(422, "PRESCRIPTION_REQUIRED", "Some medicines need a doctor's prescription.");
+    }
+    orders.push(order);
+    return HttpResponse.json(order, { status: 201 });
+  }),
+
+  http.get(`${API}/orders/me`, () => HttpResponse.json(page(orders))),
+
+  http.get(`${API}/orders/:id`, ({ params }) => {
+    const order = orders.find((o) => o.id === params.id);
+    return order
+      ? HttpResponse.json(order)
+      : fail(404, "NOT_FOUND", "We could not find that order.");
+  }),
+
+  http.post(`${API}/orders/:id/cancel`, ({ params }) => {
+    const order = orders.find((o) => o.id === params.id)!;
+    order.status = "cancelled";
+    return HttpResponse.json(order);
+  }),
+
+  http.get(`${API}/admin/medicines`, () => HttpResponse.json(page(medicines))),
+
+  http.post(`${API}/admin/medicines`, async ({ request }) => {
+    const body = (await request.json()) as ShopMedicineInput;
+    const medicine = { ...makeMedicine(newId(), body.name, body.prescription_required), ...body };
+    medicines.push(medicine);
+    return HttpResponse.json(medicine, { status: 201 });
+  }),
+
+  http.put(`${API}/admin/medicines/:id`, async ({ params, request }) => {
+    const medicine = medicines.find((m) => m.id === params.id)!;
+    Object.assign(medicine, await request.json());
+    return HttpResponse.json(medicine);
+  }),
+
+  http.get(`${API}/admin/orders`, () => HttpResponse.json(page(orders))),
+
   http.post(`${API}/ai/chat`, () =>
     HttpResponse.json({
       reply: "A skin specialist can help with an itchy rash.",
@@ -364,9 +743,89 @@ export const handlers = [
         "That email and password don't match. Check them and try again.",
       );
     }
+    if (user.mfa_enabled)
+      return HttpResponse.json({ mfa_required: true, mfa_token: `mfa-${user.id}` });
     sessionUserId = user.id;
     return HttpResponse.json(tokenFor(user));
   }),
+
+  http.post(`${API}/auth/login/mfa`, async ({ request }) => {
+    const body = (await request.json()) as { mfa_token: string; code: string };
+    const user = users.find((u) => `mfa-${u.id}` === body.mfa_token);
+    if (!user)
+      return fail(
+        401,
+        "MFA_EXPIRED",
+        "Your sign-in timed out. Enter your email and password again.",
+      );
+    if (body.code !== APP_CODE && !BACKUP_CODES.includes(body.code.toLowerCase())) {
+      return fail(
+        400,
+        "WRONG_CODE",
+        "That code isn't right. Use the newest code from your authenticator app.",
+      );
+    }
+    sessionUserId = user.id;
+    return HttpResponse.json(tokenFor(user));
+  }),
+
+  http.post(`${API}/auth/email-code`, async ({ request }) => {
+    const { email } = (await request.json()) as { email: string };
+    if (users.some((u) => u.email === email.toLowerCase())) {
+      return fail(409, "EMAIL_TAKEN", "An account with this email already exists.");
+    }
+    return HttpResponse.json({ expires_in: 600, resend_in: 60 }, { status: 202 });
+  }),
+
+  http.post(`${API}/auth/email-code/verify`, async ({ request }) => {
+    const { email, code } = (await request.json()) as { email: string; code: string };
+    return code === EMAIL_CODE
+      ? HttpResponse.json({ email_token: `email-${email}` })
+      : fail(400, "WRONG_CODE", "That code isn't right. 4 tries left.");
+  }),
+
+  http.post(`${API}/auth/register/doctor/mfa`, () => HttpResponse.json(MFA_SETUP)),
+
+  http.post(`${API}/auth/register/doctor/mfa/verify`, async ({ request }) => {
+    const { code } = (await request.json()) as { code: string };
+    return code === APP_CODE
+      ? HttpResponse.json({ mfa_token: "signup-mfa" })
+      : fail(
+          400,
+          "WRONG_CODE",
+          "That code doesn't match. Check the time on your phone and try again.",
+        );
+  }),
+
+  http.get(`${API}/auth/mfa`, ({ request }) => {
+    const user = signedInUser(request)!;
+    return HttpResponse.json({
+      enabled: user.mfa_enabled,
+      required: user.role === "doctor",
+      backup_codes_left: user.mfa_enabled ? 8 : 0,
+    });
+  }),
+
+  http.post(`${API}/auth/mfa/setup`, () => HttpResponse.json(MFA_SETUP)),
+
+  http.post(`${API}/auth/mfa/enable`, async ({ request }) => {
+    const { code } = (await request.json()) as { code: string };
+    if (code !== APP_CODE) return fail(400, "WRONG_CODE", "That code doesn't match.");
+    signedInUser(request)!.mfa_enabled = true;
+    return HttpResponse.json({ backup_codes: BACKUP_CODES });
+  }),
+
+  http.post(`${API}/auth/mfa/disable`, async ({ request }) => {
+    const { password, code } = (await request.json()) as { password: string; code: string };
+    if (password !== PASSWORD) return fail(400, "WRONG_PASSWORD", "That password isn't right.");
+    if (code !== APP_CODE) return fail(400, "WRONG_CODE", "That code isn't right.");
+    signedInUser(request)!.mfa_enabled = false;
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post(`${API}/auth/mfa/backup-codes`, () =>
+    HttpResponse.json({ backup_codes: BACKUP_CODES }),
+  ),
 
   http.post(`${API}/auth/refresh`, () => {
     const user = users.find((u) => u.id === sessionUserId);
@@ -381,6 +840,14 @@ export const handlers = [
   }),
 
   http.get(`${API}/doctors/me`, ({ request }) => {
+    const me = signedInUser(request);
+    if (me?.role === "doctor" && !me.mfa_enabled) {
+      return fail(
+        403,
+        "MFA_SETUP_REQUIRED",
+        "Set up an authenticator app to keep your account safe.",
+      );
+    }
     const doctor = doctors.find((d) => d.user_id === signedInUser(request)?.id);
     return doctor
       ? HttpResponse.json(doctor)

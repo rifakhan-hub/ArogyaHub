@@ -71,7 +71,7 @@ api.interceptors.response.use(
   (response) => response,
   async (err) => {
     const request = err.config;
-    const isAuthCall = request?.url?.startsWith("/auth/");
+    const isAuthCall = request?.url?.startsWith("/auth/") && !request.url.startsWith("/auth/mfa");
     if (err.response?.status === 401 && request && !request._retried && !isAuthCall) {
       request._retried = true;
       try {

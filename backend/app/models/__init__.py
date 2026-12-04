@@ -8,7 +8,10 @@ from app.models.doctor import Doctor, VerificationStatus
 from app.models.document import DoctorDocument, DocumentType
 from app.models.message import Message
 from app.models.patient import Patient
+from app.models.pharmacy import Pharmacy
 from app.models.report import Report, ReportShare, ReportType
+from app.models.security import BackupCode, EmailCode
+from app.models.shop import Medicine, Order, OrderItem, OrderStatus, PaymentMethod, PaymentStatus, PharmacyStock
 from app.models.user import Role, User
 
 __all__ = [
@@ -18,6 +21,7 @@ __all__ = [
     "Appointment",
     "AppointmentStatus",
     "Availability",
+    "BackupCode",
     "Consultation",
     "ConsultationMedicine",
     "ConsultationReport",
@@ -27,8 +31,17 @@ __all__ = [
     "Doctor",
     "DoctorDocument",
     "DocumentType",
+    "EmailCode",
+    "Medicine",
     "Message",
+    "Order",
+    "OrderItem",
+    "OrderStatus",
     "Patient",
+    "PaymentMethod",
+    "PaymentStatus",
+    "Pharmacy",
+    "PharmacyStock",
     "Report",
     "ReportShare",
     "ReportType",

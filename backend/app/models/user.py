@@ -15,6 +15,7 @@ class Role(enum.StrEnum):
     PATIENT = "patient"
     DOCTOR = "doctor"
     ADMIN = "admin"
+    PHARMACY = "pharmacy"
 
 
 class User(Base):
@@ -32,3 +33,8 @@ class User(Base):
     blocked_reason: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime)
+    mfa_enabled: Mapped[bool] = mapped_column(default=False)
+    mfa_secret: Mapped[str | None] = mapped_column(String(255))
+    mfa_last_step: Mapped[int | None]
+    mfa_failed: Mapped[int] = mapped_column(default=0)
+    mfa_locked_until: Mapped[datetime | None] = mapped_column(DateTime)

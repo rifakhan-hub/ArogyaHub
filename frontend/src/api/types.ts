@@ -1,4 +1,4 @@
-export type Role = "patient" | "doctor" | "admin";
+export type Role = "patient" | "doctor" | "admin" | "pharmacy";
 export type VerificationStatus = "pending" | "verified" | "rejected";
 export type AppointmentStatus = "scheduled" | "in_progress" | "completed" | "cancelled" | "no_show";
 
@@ -22,6 +22,7 @@ export interface User {
   role: Role;
   is_active: boolean;
   is_email_verified: boolean;
+  mfa_enabled: boolean;
   blocked_reason: string | null;
   created_at: string;
   last_login_at: string | null;
@@ -52,6 +53,36 @@ export interface DoctorProfileInput {
 }
 
 export type DoctorRegisterInput = AccountInput & DoctorProfileInput;
+
+export type DoctorSignupInput = DoctorRegisterInput & { email_token: string; mfa_token: string };
+
+export interface DoctorSignupResult {
+  doctor: Doctor;
+  backup_codes: string[];
+}
+
+export interface EmailCodeSent {
+  expires_in: number;
+  resend_in: number;
+}
+
+export interface MfaSetup {
+  secret: string;
+  uri: string;
+  qr_code: string;
+  setup_token: string;
+}
+
+export interface MfaStatus {
+  enabled: boolean;
+  required: boolean;
+  backup_codes_left: number;
+}
+
+export interface MfaChallenge {
+  mfa_required: true;
+  mfa_token: string;
+}
 
 export interface Doctor extends DoctorProfileInput {
   id: string;
@@ -277,4 +308,198 @@ export interface ChatMessage {
   body: string;
   created_at: string;
   read: boolean;
+}
+
+export interface Pharmacy {
+  id: string;
+  source: "partner" | "google";
+  partner_id: string | null;
+  name: string;
+  address: string;
+  phone: string | null;
+  latitude: number;
+  longitude: number;
+  open_now: boolean | null;
+  hours: string | null;
+  rating: number | null;
+  rating_count: number | null;
+  maps_url: string;
+  delivery_fee: number | null;
+  distance_km: number | null;
+}
+
+export interface PharmacyList {
+  items: Pharmacy[];
+  live: boolean;
+}
+
+export interface PharmacySettingsInput {
+  phone: string;
+  open_24_hours: boolean;
+  opens_at: string | null;
+  closes_at: string | null;
+  delivery_fee: number;
+  min_order: number;
+}
+
+export interface PharmacyRegisterInput extends AccountInput, PharmacySettingsInput {
+  phone: string;
+  pharmacy_name: string;
+  drug_licence_number: string;
+  gstin: string | null;
+  address: string;
+  pharmacy_city: string;
+  pincode: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface PartnerPharmacy {
+  id: string;
+  owner_name: string;
+  email: string;
+  name: string;
+  drug_licence_number: string;
+  gstin: string | null;
+  address: string;
+  city: string;
+  pincode: string;
+  phone: string;
+  latitude: number;
+  longitude: number;
+  open_24_hours: boolean;
+  opens_at: string | null;
+  closes_at: string | null;
+  delivery_fee: number;
+  min_order: number;
+  verification_status: VerificationStatus;
+  rejection_reason: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+export interface ShopMedicineInput {
+  name: string;
+  composition: string;
+  form: string;
+  pack: string;
+  manufacturer: string | null;
+  mrp: number;
+  prescription_required: boolean;
+  description: string | null;
+  is_active: boolean;
+}
+
+export interface ShopMedicine extends ShopMedicineInput {
+  id: string;
+  lowest_price: number | null;
+  pharmacy_count: number;
+}
+
+export interface Offer {
+  stock_id: string;
+  pharmacy_id: string;
+  pharmacy_name: string;
+  address: string;
+  open_now: boolean;
+  delivery_fee: number;
+  min_order: number;
+  price: number;
+  quantity: number;
+  distance_km: number | null;
+}
+
+export interface MedicineDetail extends ShopMedicine {
+  offers: Offer[];
+}
+
+export interface StockItem {
+  id: string;
+  medicine: ShopMedicine;
+  price: number;
+  quantity: number;
+  updated_at: string;
+}
+
+export type OrderStatus =
+  "placed" | "confirmed" | "packed" | "out_for_delivery" | "delivered" | "cancelled" | "rejected";
+export type PaymentMethod = "cod" | "razorpay";
+export type PaymentStatus = "pending" | "paid" | "refund_due";
+export type OrderAction = "confirm" | "reject" | "pack" | "dispatch" | "deliver";
+
+export interface PrescriptionOption {
+  kind: "consultation" | "report";
+  id: string;
+  label: string;
+  medicines: string[];
+}
+
+export interface OrderItem {
+  medicine_id: string;
+  name: string;
+  pack: string;
+  price: number;
+  quantity: number;
+  prescription_required: boolean;
+}
+
+export interface Order {
+  id: string;
+  status: OrderStatus;
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  subtotal: number;
+  delivery_fee: number;
+  total: number;
+  pharmacy_id: string;
+  pharmacy_name: string;
+  pharmacy_phone: string;
+  patient_name: string;
+  delivery_name: string;
+  delivery_phone: string;
+  delivery_address: string;
+  delivery_city: string;
+  delivery_pincode: string;
+  reject_reason: string | null;
+  items: OrderItem[];
+  prescription: PrescriptionOption | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DeliveryInput {
+  delivery_name: string;
+  delivery_phone: string;
+  delivery_address: string;
+  delivery_city: string;
+  delivery_pincode: string;
+}
+
+export interface OrderInput extends DeliveryInput {
+  pharmacy_id: number;
+  items: { medicine_id: number; quantity: number }[];
+  payment_method: PaymentMethod;
+  prescription_appointment_id: number | null;
+  prescription_report_id: number | null;
+}
+
+export interface CheckoutOptions {
+  online_payment: boolean;
+  prescriptions: PrescriptionOption[];
+}
+
+export interface PaymentStart {
+  key_id: string;
+  razorpay_order_id: string;
+  amount: number;
+  currency: string;
+  name: string;
+  email: string;
+  phone: string | null;
+}
+
+export interface PaymentResult {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
 }
