@@ -268,6 +268,58 @@ export interface ScanFindings {
   limitations: string;
 }
 
+export type FractureVerdict = "possible_fracture" | "no_fracture_seen" | "unclear" | "not_xray";
+
+export interface FractureFinding {
+  image: number;
+  location: string;
+  description?: string;
+  box: number[] | null;
+}
+
+export interface AgentStep {
+  step: string;
+  type: "tool" | "model" | "guard";
+  ms?: number;
+  outcome?: string;
+  flags?: string[];
+}
+
+export interface FractureResult {
+  verdict: FractureVerdict;
+  confidence: "low" | "medium" | "high";
+  body_region: string;
+  image_quality: "good" | "limited" | "poor";
+  findings: FractureFinding[];
+  patient: { headline: string; summary: string; next_steps: string[]; urgent_signs: string };
+  disclaimer: string;
+  images_checked: number;
+  limitations?: string;
+  doctor_summary?: string;
+  flags?: string[];
+  trace?: AgentStep[];
+}
+
+export interface FractureCheck {
+  id: string;
+  report_id: string;
+  verdict: FractureVerdict;
+  confidence: "low" | "medium" | "high";
+  result: FractureResult;
+  model: string;
+  prompt_version: string;
+  model_calls: number;
+  total_tokens: number;
+  latency_ms: number;
+  requested_by_doctor: boolean;
+  created_at: string;
+  review_status: "unreviewed" | "agreed" | "disagreed";
+  reviewer_name: string | null;
+  doctor_note: string | null;
+  reviewed_at: string | null;
+  cached: boolean;
+}
+
 export interface AiSuggestion<T = PrescriptionDraft | ScanFindings> {
   id: string;
   kind: "prescription" | "scan";

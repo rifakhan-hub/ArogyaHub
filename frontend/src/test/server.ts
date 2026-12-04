@@ -9,6 +9,7 @@ import type {
   ConsultationReport,
   Doctor,
   DoctorDocument,
+  FractureCheck,
   Offer,
   Order,
   OrderInput,
@@ -87,6 +88,7 @@ export let reports: Report[] = [];
 export let documents: DoctorDocument[] = [];
 export let consultationReports: Record<string, ConsultationReport> = {};
 export let aiSuggestions: AiSuggestion[] = [];
+export let fractureChecks: FractureCheck[] = [];
 export let chats: Record<string, ChatMessage[]> = {};
 export let pharmacies: Pharmacy[] = [];
 export let partners: PartnerPharmacy[] = [];
@@ -138,6 +140,7 @@ function makeAppointment(
 
 export function resetData() {
   aiSuggestions = [];
+  fractureChecks = [];
   pharmacies = [
     makePharmacy("partner-70", "Care Plus Pharmacy", "partner", {
       partner_id: "70",
@@ -433,6 +436,80 @@ function addSuggestion(kind: AiSuggestion["kind"], content: AiSuggestion["conten
   return suggestion;
 }
 
+export function addFractureCheck(reportId: string, changes: Partial<FractureCheck> = {}) {
+  const check = { ...makeFractureCheck(reportId), ...changes };
+  fractureChecks.unshift(check);
+  return check;
+}
+
+function makeFractureCheck(reportId: string): FractureCheck {
+  return {
+    id: newId(),
+    report_id: reportId,
+    verdict: "possible_fracture",
+    confidence: "medium",
+    result: {
+      verdict: "possible_fracture",
+      confidence: "medium",
+      body_region: "wrist",
+      image_quality: "good",
+      findings: [
+        {
+          image: 1,
+          location: "distal radius",
+          description: "Thin lucent line",
+          box: [500, 300, 600, 450],
+        },
+      ],
+      patient: {
+        headline: "The AI thinks there may be a fracture",
+        summary: "It marked 1 area near the wrist that could be a break in the bone.",
+        next_steps: ["Book an orthopaedic (bone) doctor and share this scan with them."],
+        urgent_signs: "Go to an emergency department now if the limb is cold or numb.",
+      },
+      disclaimer: "AI result, not checked by a doctor. It can be wrong.",
+      images_checked: 1,
+      limitations: "One view only",
+      doctor_summary: "Possible undisplaced distal radius fracture.",
+      flags: ["zoomed"],
+      trace: [
+        { step: "prepare_images", type: "tool", ms: 12 },
+        { step: "first_read", type: "model", ms: 4100, outcome: "ok" },
+      ],
+    },
+    model: "gemini-2.5-flash",
+    prompt_version: "fracture-v1",
+    model_calls: 1,
+    total_tokens: 850,
+    latency_ms: 4200,
+    requested_by_doctor: sessionUserId !== "2",
+    created_at: new Date().toISOString(),
+    review_status: "unreviewed",
+    reviewer_name: null,
+    doctor_note: null,
+    reviewed_at: null,
+    cached: false,
+  };
+}
+
+function viewFractureCheck(check: FractureCheck): FractureCheck {
+  if (sessionUserId !== "2") return check;
+  const r = check.result;
+  return {
+    ...check,
+    result: {
+      verdict: r.verdict,
+      confidence: r.confidence,
+      body_region: r.body_region,
+      image_quality: r.image_quality,
+      patient: r.patient,
+      disclaimer: r.disclaimer,
+      images_checked: r.images_checked,
+      findings: r.findings.map((f) => ({ image: f.image, location: f.location, box: f.box })),
+    },
+  };
+}
+
 export const chatKey = (patientId: string, doctorId: string) => `${patientId}-${doctorId}`;
 
 function pairFor(request: Request, contactId: string) {
@@ -724,6 +801,30 @@ export const handlers = [
     const scans = aiSuggestions.filter((s) => s.kind === "scan");
     const patient = sessionUserId === "2";
     return HttpResponse.json(patient ? scans.filter((s) => s.status === "accepted") : scans);
+  }),
+
+  http.get(`${API}/reports/:id/dicom/fracture-checks`, ({ params }) =>
+    HttpResponse.json(
+      fractureChecks.filter((c) => c.report_id === params.id).map(viewFractureCheck),
+    ),
+  ),
+
+  http.post(`${API}/reports/:id/dicom/fracture-checks`, async ({ params, request }) => {
+    const body = (await request.json()) as { consent: boolean };
+    if (!body.consent)
+      return fail(400, "CONSENT_REQUIRED", "Agree to send the images to the AI first.");
+    const check = addFractureCheck(String(params.id));
+    return HttpResponse.json(viewFractureCheck(check), { status: 201 });
+  }),
+
+  http.post(`${API}/fracture-checks/:id/review`, async ({ params, request }) => {
+    const body = (await request.json()) as { agree: boolean; note: string };
+    const check = fractureChecks.find((c) => c.id === params.id)!;
+    check.review_status = body.agree ? "agreed" : "disagreed";
+    check.reviewer_name = "Dr. Anjali Mehta";
+    check.doctor_note = body.note || null;
+    check.reviewed_at = new Date().toISOString();
+    return HttpResponse.json(check);
   }),
 
   http.post(`${API}/ai/suggestions/:id/:decision`, ({ params }) => {

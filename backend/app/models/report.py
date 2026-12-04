@@ -8,6 +8,7 @@ from app.db.base import Base
 from app.models.ai import AiSuggestion
 from app.models.dicom import DicomStudy
 from app.models.doctor import Doctor
+from app.models.scan_ai import FractureCheck
 from app.models.user import utcnow
 
 
@@ -33,6 +34,7 @@ class Report(Base):
     shares: Mapped[list["ReportShare"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
     study: Mapped[DicomStudy | None] = relationship(cascade="all, delete-orphan")
     ai_suggestions: Mapped[list[AiSuggestion]] = relationship(cascade="all, delete-orphan")
+    fracture_checks: Mapped[list[FractureCheck]] = relationship(cascade="all, delete-orphan")
 
 
 class ReportShare(Base):

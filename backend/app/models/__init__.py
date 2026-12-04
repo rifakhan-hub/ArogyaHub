@@ -10,6 +10,7 @@ from app.models.message import Message
 from app.models.patient import Patient
 from app.models.pharmacy import Pharmacy
 from app.models.report import Report, ReportShare, ReportType
+from app.models.scan_ai import AiCall, FractureCheck, ReviewStatus, Verdict
 from app.models.security import BackupCode, EmailCode
 from app.models.shop import Medicine, Order, OrderItem, OrderStatus, PaymentMethod, PaymentStatus, PharmacyStock
 from app.models.user import Role, User
@@ -17,6 +18,7 @@ from app.models.user import Role, User
 __all__ = [
     "ACTIVE_STATUSES",
     "Admin",
+    "AiCall",
     "AiSuggestion",
     "Appointment",
     "AppointmentStatus",
@@ -32,6 +34,7 @@ __all__ = [
     "DoctorDocument",
     "DocumentType",
     "EmailCode",
+    "FractureCheck",
     "Medicine",
     "Message",
     "Order",
@@ -45,9 +48,11 @@ __all__ = [
     "Report",
     "ReportShare",
     "ReportType",
+    "ReviewStatus",
     "SuggestionKind",
     "SuggestionStatus",
     "Role",
     "User",
+    "Verdict",
     "VerificationStatus",
 ]

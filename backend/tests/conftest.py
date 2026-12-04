@@ -13,13 +13,14 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.agents.limiter import limiter
 from app.core.config import settings
 from app.core.deps import get_db
 from app.core.security import hash_password
 from app.db.base import Base
 from app.main import app
 from app.models import Admin, Doctor, Role, User, VerificationStatus
-from app.services import otp
+from app.services import gemini, otp
 from app.services.slots import IST
 
 PASSWORD = "test-password-123"
@@ -46,6 +47,8 @@ def uploads(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "RAZORPAY_KEY_ID", "")
     monkeypatch.setattr(settings, "RAZORPAY_KEY_SECRET", "")
     monkeypatch.setattr(settings, "MFA_REQUIRED_FOR_DOCTORS", False)
+    monkeypatch.setattr(gemini, "pause", lambda seconds: None)
+    limiter.reset()
     monkeypatch.setattr(settings, "SMTP_HOST", "")
     return tmp_path / "uploads"
 
