@@ -24,6 +24,11 @@ class Settings(BaseSettings):
 
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
+    AI_SCAN_ENABLED: bool = True
+    AI_REQUESTS_PER_MINUTE: int = 8
+    AI_REQUESTS_PER_DAY: int = 200
+    AI_PATIENT_CHECKS_PER_DAY: int = 3
+    AI_THINKING_BUDGET: int = 1024
 
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587

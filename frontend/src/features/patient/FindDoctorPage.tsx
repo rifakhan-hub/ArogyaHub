@@ -23,21 +23,31 @@ import { cn } from "@/lib/cn";
 import { formatTime, todayIST } from "@/lib/dates";
 import { formatINR } from "@/lib/format";
 
-const SPECIALITY_OPTIONS = [{ value: "", label: "All specialities" }, ...SPECIALITIES.map((s) => ({ value: s, label: s }))];
+const SPECIALITY_OPTIONS = [
+  { value: "", label: "All specialities" },
+  ...SPECIALITIES.map((s) => ({ value: s, label: s })),
+];
 
 export default function FindDoctorPage() {
   const [query, setQuery] = useState("");
-  const [specialization, setSpecialization] = useState("");
   const [params] = useSearchParams();
+  const [specialization, setSpecialization] = useState(params.get("specialization") ?? "");
   const [doctorId, setDoctorId] = useState(params.get("doctor") ?? "");
   const q = useDebounced(query, 300);
-  const { data, error, reload } = useApi<Paginated<DoctorCard>>("/doctors", { q, specialization, page_size: 50 });
+  const { data, error, reload } = useApi<Paginated<DoctorCard>>("/doctors", {
+    q,
+    specialization,
+    page_size: 50,
+  });
   const doctor = data?.items.find((d) => d.id === doctorId) ?? data?.items[0];
 
   return (
     <>
       <title>Find a doctor · Patient portal</title>
-      <PageHeader title="Find a doctor" description="Pick a doctor, then a day and a time that suits you." />
+      <PageHeader
+        title="Find a doctor"
+        description="Pick a doctor, then a day and a time that suits you."
+      />
 
       <div className="flex flex-wrap gap-3">
         <SearchBox value={query} onChange={setQuery} placeholder="Search by name or speciality" />
@@ -56,7 +66,11 @@ export default function FindDoctorPage() {
         <Spinner />
       ) : !doctor ? (
         <Card>
-          <EmptyState icon={SearchX} title="No doctors match" body="Try another name or speciality." />
+          <EmptyState
+            icon={SearchX}
+            title="No doctors match"
+            body="Try another name or speciality."
+          />
         </Card>
       ) : (
         <>
@@ -69,16 +83,18 @@ export default function FindDoctorPage() {
                   onClick={() => setDoctorId(d.id)}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-md border p-3 text-left transition-colors",
-                    d.id === doctor.id ? "border-primary bg-primary-soft" : "border-border bg-surface hover:border-border-strong",
+                    d.id === doctor.id
+                      ? "border-primary bg-primary-soft"
+                      : "border-border bg-surface hover:border-border-strong",
                   )}
                 >
                   <Avatar name={d.name} />
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5 font-semibold">
                       {d.name}
-                      <BadgeCheck className="size-4 text-primary" aria-label="Licence verified" />
+                      <BadgeCheck className="text-primary size-4" aria-label="Licence verified" />
                     </span>
-                    <span className="block text-small text-muted">
+                    <span className="text-small text-muted block">
                       {d.specialization} · {formatINR(d.consultation_fee)}
                     </span>
                   </span>
@@ -98,7 +114,10 @@ function BookingPanel({ doctor }: { doctor: DoctorCard }) {
   const navigate = useNavigate();
   const today = todayIST();
   const [selected, setSelected] = useState(today);
-  const [view, setView] = useState({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) - 1 });
+  const [view, setView] = useState({
+    year: Number(today.slice(0, 4)),
+    month: Number(today.slice(5, 7)) - 1,
+  });
   const [slot, setSlot] = useState<Slot | null>(null);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -159,7 +178,9 @@ function BookingPanel({ doctor }: { doctor: DoctorCard }) {
         </div>
 
         <section className="flex flex-col gap-2">
-          <h3 className="text-small font-semibold uppercase tracking-wide text-subtle">Free times</h3>
+          <h3 className="text-small text-subtle font-semibold tracking-wide uppercase">
+            Free times
+          </h3>
           {slots.error ? (
             <ErrorMessage error={slots.error} onRetry={slots.reload} />
           ) : !slots.data ? (
@@ -175,7 +196,7 @@ function BookingPanel({ doctor }: { doctor: DoctorCard }) {
                   aria-pressed={slot?.start === s.start}
                   onClick={() => setSlot(s)}
                   className={cn(
-                    "h-10 rounded-md border text-small font-medium",
+                    "text-small h-10 rounded-md border font-medium",
                     slot?.start === s.start
                       ? "border-primary bg-primary text-on-primary"
                       : "border-border-strong bg-surface hover:bg-surface-muted",
@@ -188,7 +209,7 @@ function BookingPanel({ doctor }: { doctor: DoctorCard }) {
           )}
         </section>
 
-        <div className="flex flex-col gap-4 border-t border-border pt-5">
+        <div className="border-border flex flex-col gap-4 border-t pt-5">
           <Field label="Reason for the visit" id="reason" optional>
             <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>

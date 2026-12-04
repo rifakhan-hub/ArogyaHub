@@ -25,6 +25,9 @@ erDiagram
     doctors ||--o{ ai_suggestions : "reviews"
     appointments |o--o{ ai_suggestions : "prescription drafts"
     reports |o--o{ ai_suggestions : "scan findings"
+    reports ||--o{ fracture_checks : "AI fracture checks"
+    users ||--o{ fracture_checks : "runs"
+    doctors |o--o{ fracture_checks : "reviews"
     users ||--o| pharmacies : "owns (pharmacy)"
     users ||--o{ backup_codes : "has"
     pharmacies ||--o{ pharmacy_stock : "sells"
@@ -329,6 +332,40 @@ erDiagram
         datetime created_at
         datetime reviewed_at "nullable"
     }
+
+    fracture_checks {
+        int id PK
+        int report_id FK
+        int requested_by FK "users"
+        enum verdict "possible_fracture, no_fracture_seen, unclear, not_xray"
+        string confidence "low, medium, high"
+        json result "answer, patient wording, flags, trace"
+        string image_hash "cache key"
+        string model
+        string prompt_version
+        int model_calls
+        int total_tokens
+        int latency_ms
+        datetime created_at
+        enum review_status "unreviewed, agreed, disagreed"
+        int reviewed_by FK "doctors, nullable"
+        text doctor_note "nullable"
+        datetime reviewed_at "nullable"
+    }
+
+    ai_calls {
+        int id PK
+        string purpose "for example fracture_check.first_read"
+        string model
+        string outcome "ok, rate_limited, error"
+        string error_code "nullable"
+        int prompt_tokens
+        int output_tokens
+        int thinking_tokens
+        int latency_ms
+        int check_id "nullable, no FK"
+        datetime created_at
+    }
 ```
 
 ## Relationships
@@ -365,6 +402,11 @@ erDiagram
 | reports | orders | one to many | `orders.prescription_report_id` |
 | users (patient) | messages | one to many | `messages.patient_id` |
 | doctors | messages | one to many | `messages.doctor_id` |
+| reports | fracture_checks | one to many | `fracture_checks.report_id` (deleted with the report) |
+| users | fracture_checks | one to many | `fracture_checks.requested_by` |
+| doctors | fracture_checks | one to many | `fracture_checks.reviewed_by` |
+
+`ai_calls` is a usage log with no foreign keys, so its rows stay when a scan or check is deleted. It holds token counts and timings only, never prompts, images or answers.
 
 `email_codes` is not linked to `users`: codes are sent before the account exists, so they are matched by email.
 

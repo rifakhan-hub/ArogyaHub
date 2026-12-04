@@ -90,6 +90,22 @@ Every screen follows the same pattern.
 2. Add a line to `app/router.tsx` and a link to `NAV_ITEMS` in `features/admin/Sidebar.tsx`.
 3. Add any new data types to `api/types.ts`, actions to `api/admin.ts`, and a fake endpoint in `mocks/handlers/`.
 
+## AI fracture check
+
+`features/portal/FractureCheckSection.tsx` sits in the **Scan details** panel (`ScanPanel.tsx`) for patients and doctors.
+
+- **Before a check:** what the AI does, a consent box ("send the images, without my name, to Google Gemini"), and **Check for fractures**, which stays disabled until the box is ticked.
+- **Patient result:** a **Not verified by a doctor** banner with the disclaimer, the verdict and confidence, a plain summary, the areas marked, what to do next, the urgent signs, and **Find a bone doctor** (`/patient/doctors?specialization=Orthopaedics`, which opens with that filter set). Patients never get the model's own sentences; the API sends them only fixed wording.
+- **Doctor result:** the same, plus the radiology note, image quality, limits, which safety checks changed the answer, and **How the AI got here** (each step, its time, model, prompt version, calls and tokens). An unreviewed check shows **Agree** / **Disagree** with a note.
+- **After review:** the banner changes to "Dr. … agrees/disagrees with this AI result" with the note, for both sides.
+- Errors such as `CHECK_LIMIT`, `AI_BUSY` or `TEXT_IN_IMAGE` show the backend's message under the section.
+
+API calls are `runFractureCheck` and `reviewFractureCheck` in `api/ai.ts`; types are `FractureCheck` and `FractureResult` in `api/types.ts`. Tests are in `src/test/fracture.test.tsx`, with fake endpoints in `src/test/server.ts`.
+
+### AI evals
+
+The UI tests check the safety promises the screen makes: a check can't start without consent, the warning and disclaimer always show until a doctor reviews it, urgent signs and the bone doctor link show for patients, the doctor-only details never show to patients, and a doctor's review reaches the patient. The model itself is evaluated in the backend: see `backend/evals/README.md` for the eval cases, metrics, release gates and latest results.
+
 ## API endpoints to agree with the backend team
 
 `src/api/types.ts` follows the architecture document. The app also uses these endpoints, which the document doesn't list:

@@ -11,6 +11,7 @@ import { DetailList, PanelBody, PanelHeader, SidePanel } from "@/components/ui/M
 import { Spinner } from "@/components/ui/Spinner";
 import { useApi } from "@/hooks/useApi";
 import { formatDate, formatDateTime } from "@/lib/dates";
+import { FractureCheckSection } from "./FractureCheckSection";
 
 const STATUS_TONES = { pending: "info", accepted: "success", rejected: "danger" } as const;
 const CONFIDENCE_TONES = { low: "warning", medium: "info", high: "success" } as const;
@@ -78,6 +79,8 @@ function ScanDetails({
             ]}
           />
         )}
+
+        <FractureCheckSection reportId={scan.id} isDoctor={isDoctor} />
 
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">

@@ -30,6 +30,8 @@ FastAPI + MySQL. It has sign-up and login for patients and doctors, doctor profi
 | `order_items` | The medicines in an order, with the name, pack and price at the time of ordering |
 | `ai_suggestions` | AI prescription drafts and scan findings: kind, status (pending, accepted, rejected), the doctor, the appointment or scan, the AI's answer, the model |
 | `dicom_instances` | Each image in a series: SOP UID, number, size in pixels, and its name inside the zip |
+| `fracture_checks` | AI fracture checks on a scan: who ran it, the verdict and confidence, the full answer, an image hash for the cache, model, prompt version, calls, tokens, time, and the doctor's review (agreed or disagreed, note) |
+| `ai_calls` | One row per Gemini call made by the fracture check: purpose, model, outcome, error code, tokens, time. No prompt, image or answer text |
 
 ## Routes
 
@@ -91,6 +93,10 @@ All routes start with `/api/v1`.
 | `POST /appointments/{id}/consultation/ai/prescription` | its doctor, once started | AI prescription draft (pending) |
 | `POST /reports/{id}/dicom/ai` | a doctor the scan is shared with | AI findings for the scan (pending) |
 | `GET /reports/{id}/dicom/ai` | owner, or a doctor it's shared with | Scan AI findings: the doctor's own, or only accepted ones for the patient |
+| `POST /reports/{id}/dicom/fracture-checks` | owner, or a doctor it's shared with | Run the AI fracture check. Needs `{"consent": true}` |
+| `GET /reports/{id}/dicom/fracture-checks` | owner, or a doctor it's shared with | The scan's fracture checks, newest first. Patients get a shorter result |
+| `POST /fracture-checks/{id}/review` | a doctor the scan is shared with | Agree or disagree with a check, with a note the patient sees |
+| `GET /admin/ai/usage` | admin | AI limits, calls in the last 24 hours, and tokens and time by purpose |
 | `POST /ai/suggestions/{id}/accept`, `/reject` | the doctor who asked | Accept or reject an AI suggestion |
 | `GET /messages/contacts` | patient, approved doctor | The people you can message, with last message, unread count, attended and last visit |
 | `GET /messages/{contact_id}` | patient, approved doctor | The conversation, oldest first; marks the other side's messages read |
@@ -387,6 +393,50 @@ flowchart LR
 
 **Turning it on:** get a key from Google AI Studio, add `GEMINI_API_KEY=...` to `backend/.env` (and `GEMINI_MODEL` if you want a different model), then restart the backend. On Google's free tier, prompts may be used to improve Google's products, so use a paid key (or Vertex AI) before real patient data goes through it.
 
+## How the AI fracture check works
+
+Patients (and doctors they share a scan with) can ask AI whether an X-ray may show a broken bone. It is a first look to help the doctor, not a diagnosis.
+
+1. In **Scan details**, the user ticks the consent box and presses **Check for fractures**.
+2. The backend picks up to 4 key images, refuses scans with names printed on the image, and sends only the pixels, resized to 768 px, to Gemini 2.5 Flash.
+3. A small agent reads the images. If it is unsure, it zooms into up to 2 areas and looks again. It never makes more than 2 calls.
+4. Guardrails clean the answer, and fixed safety rules turn unsafe "no fracture" answers into "unclear".
+5. The patient sees a plain-language result from fixed templates, a **Not verified by a doctor** warning, what to do next, when to go to an emergency department, and a link to find a bone doctor.
+6. A doctor the scan is shared with sees the full answer (radiology note, limits, safety flags and every step), and can **Agree** or **Disagree** with a note. The patient then sees "Dr. … agrees/disagrees" and the note.
+
+The same images are answered from the cache. Patients can run 3 checks a day.
+
+How the agent, harness, guardrails and free-tier limits work: [`app/agents/README.md`](app/agents/README.md). How it is measured: [`evals/README.md`](evals/README.md).
+
+**Errors:**
+
+| Code | Meaning |
+|---|---|
+| `CONSENT_REQUIRED` (400) | The consent box wasn't ticked |
+| `TEXT_IN_IMAGE` (422) | The scan has personal details printed on the image, so it isn't sent |
+| `SCAN_NOT_READABLE` (422) | The scan's pixels can't be read |
+| `CHECK_LIMIT` (429) | The patient used their checks for today |
+| `AI_BUSY` (429) | Too many AI calls this minute. `Retry-After` says how long to wait |
+| `AI_DAILY_LIMIT` (429) | The server used its AI calls for today |
+| `AI_DISABLED` (503) | `AI_SCAN_ENABLED` is `false` |
+
+**Settings** (in `.env`):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `AI_SCAN_ENABLED` | `true` | Turn the fracture check on or off |
+| `AI_REQUESTS_PER_MINUTE` | 8 | Gemini calls a minute, for every AI feature together |
+| `AI_REQUESTS_PER_DAY` | 200 | Gemini calls in any 24 hours |
+| `AI_PATIENT_CHECKS_PER_DAY` | 3 | Fracture checks one patient can run in 24 hours |
+| `AI_THINKING_BUDGET` | 1024 | Most thinking tokens per call |
+
+### AI evals
+
+- **Offline:** 15 golden cases plus safety checks run with the tests (`pytest tests/evals`). They need no key.
+- **Live:** `python -m evals.fracture_eval --data <dataset split> --limit 20` scores the agent on labelled X-rays against release gates (referral sensitivity ≥ 0.90, specificity ≥ 0.50, no guardrail leaks, error rate ≤ 0.05, at most 1.6 calls per check).
+
+Details and the latest results are in [`evals/README.md`](evals/README.md).
+
 ## How messages work
 
 Patients and doctors can chat from **Messages** in their portals.
@@ -558,6 +608,7 @@ backend/
       consultation.py        consultations, consultation_reports and consultation_medicines tables
       report.py              reports and report_shares tables
       dicom.py               dicom_studies, dicom_series and dicom_instances tables
+      scan_ai.py             fracture_checks and ai_calls tables
       admin.py               admins table
       message.py             messages table
       pharmacy.py            pharmacies table
@@ -585,6 +636,7 @@ backend/
         reports.py           patient reports and sharing
         messages.py          contacts, read and send messages
         dicom.py             scan study, series and image download
+        fracture_checks.py   run, list and review AI fracture checks; AI usage for admins
         pharmacies.py        the live pharmacy locator
         medicines.py         the public medicine shop
         orders.py            a patient's orders and payments
@@ -596,12 +648,19 @@ backend/
           pharmacies.py      list, add, approve or reject pharmacies
           medicines.py       the catalogue
           orders.py          every order
+    agents/                  the AI fracture check agent (see app/agents/README.md)
+      fracture.py            steps, prompts and schemas
+      harness.py             step budget, trace, token and time counts
+      guardrails.py          input checks, answer cleaning, safety rules, patient wording
+      imaging.py             DICOM and image reading, resizing, zoom crops
+      limiter.py             AI calls per minute and per day
     services/
       slots.py               turns weekly hours into free slots (IST)
       appointments.py        shared lookups for doctors and appointments
       reports.py             who can see a report
       dicom.py               reads DICOM headers from a .dcm or .zip, and turns an image into a PNG for AI
-      gemini.py              calls the Gemini API and returns JSON
+      gemini.py              calls the Gemini API: JSON output, thinking budget, retries, token usage
+      scan_check.py          the fracture check: quota, image picking, cache, saving, call log
       ai.py                  the chat, prescription and scan prompts
       messages.py            who can message whom, the contact list, reading a conversation
       calls.py               who may join a call, and passing WebRTC messages between the two browsers
@@ -617,9 +676,14 @@ backend/
     seed_medicines.py        adds a small starter medicine catalogue
     seed_partners.py         adds 8 demo partner pharmacies with stock (--remove takes them out)
     add_security_columns.py  adds the two-step sign-in columns and the email code and backup code tables
+    create_ai_tables.py      creates the fracture_checks and ai_calls tables
+  evals/                     AI evals for the fracture check (see evals/README.md)
+    cases/agent_cases.json   golden cases
+    fracture_eval.py         live eval on a labelled X-ray dataset
   tests/
     conftest.py
     integration/             one test file per area
+    evals/                   runs the golden cases and tests the eval runner
   pyproject.toml
   .env.example
 ```
@@ -637,6 +701,7 @@ Run these from the `backend` folder.
 2. Copy `.env.example` to `.env` and fill in:
    - `DATABASE_URL`: your MySQL details
    - `GEMINI_API_KEY`, `GEMINI_MODEL`: optional, for the AI features (see "How the AI works")
+   - `AI_SCAN_ENABLED`, `AI_REQUESTS_PER_MINUTE`, `AI_REQUESTS_PER_DAY`, `AI_PATIENT_CHECKS_PER_DAY`, `AI_THINKING_BUDGET`: optional, for the AI fracture check (see "How the AI fracture check works")
    - `GOOGLE_MAPS_API_KEY`: optional, for live pharmacies (see "How the pharmacy locator works")
    - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`: optional, for online payment (see "How ordering medicines works")
    - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`: optional, for sign-up email codes. Left empty, codes are printed in the backend console
@@ -663,6 +728,8 @@ Run these from the `backend` folder.
 
    If your database was made before two-step sign-in existed, run `.venv/Scripts/python -m scripts.add_security_columns` once. It adds the new `users` columns and creates the `email_codes` and `backup_codes` tables.
 
+   If your database was made before the AI fracture check existed, run `.venv/Scripts/python -m scripts.create_ai_tables` once. It creates the `fracture_checks` and `ai_calls` tables.
+
    If your database was made before pharmacy accounts existed, run `.venv/Scripts/python -m scripts.create_shop_tables` once. It adds `pharmacy` to the user roles and creates the pharmacy, medicine and order tables.
 
    `create_admin` asks for an email and a password. The sample users have no password, so they can't log in. Register new accounts on the frontend's `/register` page.
@@ -682,6 +749,8 @@ Restart the server after you change `.env`.
 ```bash
 .venv/Scripts/python -m pytest
 ```
+
+`tests/evals` holds the offline AI evals; they run as part of this. For the live AI evals, see [`evals/README.md`](evals/README.md).
 
 ## Postman
 
