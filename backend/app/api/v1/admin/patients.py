@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ from app.models import Patient, Role, User
 from app.schemas.common import Page
 from app.schemas.patient import PatientOut
 from app.schemas.user import BlockUserRequest, UserOut
+from app.services import audit
 
 router = APIRouter(prefix="/admin/patients", tags=["admin: patients"], dependencies=[Depends(require_admin)])
 
@@ -43,7 +44,13 @@ def get_patient(patient_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/{patient_id}/block", response_model=UserOut)
-def block_patient(patient_id: int, body: BlockUserRequest, db: Session = Depends(get_db)):
+def block_patient(
+    patient_id: int,
+    body: BlockUserRequest,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
     patient = find_patient(db, patient_id)
     reason = (body.reason or "").strip()
     if body.blocked and len(reason) < 10:
@@ -51,6 +58,16 @@ def block_patient(patient_id: int, body: BlockUserRequest, db: Session = Depends
 
     patient.is_active = not body.blocked
     patient.blocked_reason = reason if body.blocked else None
+    audit.record(
+        db,
+        admin,
+        "patient.blocked" if body.blocked else "patient.unblocked",
+        "patient",
+        patient.id,
+        f"{'Blocked' if body.blocked else 'Unblocked'} {patient.name}",
+        {"reason": reason} if body.blocked else None,
+        request,
+    )
     db.commit()
     return UserOut.model_validate(patient)
 

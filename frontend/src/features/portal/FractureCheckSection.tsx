@@ -14,13 +14,14 @@ import { useApi } from "@/hooks/useApi";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/dates";
 
-const VERDICT_TONES: Record<FractureVerdict, "danger" | "success" | "warning" | "neutral"> = {
-  possible_fracture: "danger",
-  no_fracture_seen: "success",
-  unclear: "warning",
-  not_xray: "neutral",
-};
-const CONFIDENCE_TONES = { low: "warning", medium: "info", high: "success" } as const;
+export const VERDICT_TONES: Record<FractureVerdict, "danger" | "success" | "warning" | "neutral"> =
+  {
+    possible_fracture: "danger",
+    no_fracture_seen: "success",
+    unclear: "warning",
+    not_xray: "neutral",
+  };
+export const CONFIDENCE_TONES = { low: "warning", medium: "info", high: "success" } as const;
 const FIND_BONE_DOCTOR = "/patient/doctors?specialization=Orthopaedics";
 
 export function FractureCheckSection({
@@ -222,7 +223,7 @@ function PatientGuidance({ check }: { check: FractureCheck }) {
   );
 }
 
-function DoctorDetails({ check }: { check: FractureCheck }) {
+export function DoctorDetails({ check }: { check: FractureCheck }) {
   const result = check.result;
   return (
     <div className="text-small flex flex-col gap-2">

@@ -28,6 +28,8 @@ erDiagram
     reports ||--o{ fracture_checks : "AI fracture checks"
     users ||--o{ fracture_checks : "runs"
     doctors |o--o{ fracture_checks : "reviews"
+    users |o--o{ audit_events : "did (admin)"
+    users |o--o{ kb_articles : "wrote and edited (admin)"
     users ||--o| pharmacies : "owns (pharmacy)"
     users ||--o{ backup_codes : "has"
     pharmacies ||--o{ pharmacy_stock : "sells"
@@ -366,6 +368,32 @@ erDiagram
         int check_id "nullable, no FK"
         datetime created_at
     }
+
+    audit_events {
+        int id PK
+        int actor_id FK "users, nullable, set null on delete"
+        string actor_name "kept if the user is deleted"
+        string action "for example doctor.approved"
+        string target_type
+        string target_id "nullable"
+        string summary
+        json details "nullable"
+        string ip_address "nullable"
+        datetime created_at
+    }
+
+    kb_articles {
+        int id PK
+        string title
+        string category
+        text body
+        enum status "draft, published"
+        int created_by FK "users, nullable"
+        int updated_by FK "users, nullable"
+        datetime created_at
+        datetime updated_at
+        datetime published_at "nullable"
+    }
 ```
 
 ## Relationships
@@ -405,6 +433,8 @@ erDiagram
 | reports | fracture_checks | one to many | `fracture_checks.report_id` (deleted with the report) |
 | users | fracture_checks | one to many | `fracture_checks.requested_by` |
 | doctors | fracture_checks | one to many | `fracture_checks.reviewed_by` |
+| users (admin) | audit_events | one to many | `audit_events.actor_id` (set to empty if the user is deleted) |
+| users (admin) | kb_articles | one to many | `kb_articles.created_by`, `kb_articles.updated_by` |
 
 `ai_calls` is a usage log with no foreign keys, so its rows stay when a scan or check is deleted. It holds token counts and timings only, never prompts, images or answers.
 

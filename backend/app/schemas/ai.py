@@ -16,6 +16,7 @@ class ChatOut(BaseModel):
     urgent: bool
     specialization: str | None
     doctors: list[DoctorCard]
+    sources: list[str] = []
 
 
 class PrescriptionDraftIn(BaseModel):

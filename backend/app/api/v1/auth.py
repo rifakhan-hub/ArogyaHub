@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Cookie, Depends, Response
+from fastapi import APIRouter, Cookie, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -35,7 +35,7 @@ from app.schemas.security import (
     SignupMfaRequest,
 )
 from app.schemas.user import UserOut
-from app.services import mfa, otp
+from app.services import audit, mfa, otp
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -124,29 +124,36 @@ def register_pharmacy(body: PharmacyRegisterRequest, db: Session = Depends(get_d
 
 
 @router.post("/login", response_model=TokenResponse | MfaChallenge)
-def login(body: LoginRequest, response: Response, db: Session = Depends(get_db)):
+def login(body: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == body.email.strip().lower()))
     if not user or not verify_password(body.password, user.password_hash):
+        if user and user.role == Role.ADMIN:
+            audit.record(db, user, "auth.admin_login_failed", "user", user.id, "Wrong password", None, request)
+            db.commit()
         raise AppError(401, "INVALID_CREDENTIALS", "That email and password don't match. Check them and try again.")
     if not user.is_active:
         raise AppError(403, "ACCOUNT_BLOCKED", "This account is blocked. Contact support.")
     if user.mfa_enabled:
         return MfaChallenge(mfa_token=create_purpose_token("login_mfa", {"sub": str(user.id)}, LOGIN_MFA_MINUTES))
 
-    user.last_login_at = utcnow()
-    db.commit()
-    return sign_in(user, response)
+    return finish_login(db, user, request, response)
 
 
 @router.post("/login/mfa", response_model=TokenResponse)
-def login_mfa(body: LoginMfaRequest, response: Response, db: Session = Depends(get_db)):
+def login_mfa(body: LoginMfaRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     claims = read_purpose_token(body.mfa_token, "login_mfa")
     user = db.get(User, int(claims["sub"])) if claims else None
     if not user or not user.is_active or not user.mfa_enabled:
         raise AppError(401, "MFA_EXPIRED", "Your sign-in timed out. Enter your email and password again.")
 
     mfa.verify_user_code(db, user, body.code)
+    return finish_login(db, user, request, response)
+
+
+def finish_login(db: Session, user: User, request: Request, response: Response) -> TokenResponse:
     user.last_login_at = utcnow()
+    if user.role == Role.ADMIN:
+        audit.record(db, user, "auth.admin_login", "user", user.id, "Signed in to the admin portal", None, request)
     db.commit()
     return sign_in(user, response)
 

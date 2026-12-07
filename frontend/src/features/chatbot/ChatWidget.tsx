@@ -16,6 +16,7 @@ interface Message {
   text: string;
   urgent?: boolean;
   doctors?: DoctorCard[];
+  sources?: string[];
 }
 
 async function fallbackReply(question: string): Promise<ChatReply> {
@@ -75,7 +76,13 @@ export function ChatWidget() {
     }
     setMessages((m) => [
       ...m,
-      { from: "assistant", text: reply.reply, urgent: reply.urgent, doctors: reply.doctors },
+      {
+        from: "assistant",
+        text: reply.reply,
+        urgent: reply.urgent,
+        doctors: reply.doctors,
+        sources: reply.sources,
+      },
     ]);
     setThinking(false);
   }
@@ -142,6 +149,11 @@ export function ChatWidget() {
                     )}
                     {message.text}
                   </p>
+                  {message.sources && message.sources.length > 0 && (
+                    <p className="text-caption text-muted px-1">
+                      From our help articles: {message.sources.join(", ")}
+                    </p>
+                  )}
                   {message.doctors && message.doctors.length > 0 && (
                     <ul aria-label="Recommended doctors" className="flex flex-col gap-2">
                       {message.doctors.map((doctor) => (

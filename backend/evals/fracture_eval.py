@@ -246,6 +246,16 @@ def main() -> int:
     summary = metrics(records)
     checks = gates(summary)
     (RESULTS / f"{args.name}.md").write_text(report(summary, checks, args), encoding="utf-8")
+    run = {
+        "name": args.name,
+        "model": settings.GEMINI_MODEL,
+        "prompt_version": fracture.PROMPT_VERSION,
+        "finished_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "dry_run": args.dry_run,
+        "summary": summary,
+        "gates": checks,
+    }
+    (RESULTS / f"{args.name}.json").write_text(json.dumps(run, indent=2), encoding="utf-8")
     print(json.dumps({"summary": summary, "gates": checks}, indent=2))
     return 0 if all(c["pass"] for c in checks.values()) else 1
 

@@ -32,6 +32,8 @@ FastAPI + MySQL. It has sign-up and login for patients and doctors, doctor profi
 | `dicom_instances` | Each image in a series: SOP UID, number, size in pixels, and its name inside the zip |
 | `fracture_checks` | AI fracture checks on a scan: who ran it, the verdict and confidence, the full answer, an image hash for the cache, model, prompt version, calls, tokens, time, and the doctor's review (agreed or disagreed, note) |
 | `ai_calls` | One row per Gemini call made by the fracture check: purpose, model, outcome, error code, tokens, time. No prompt, image or answer text |
+| `audit_events` | The audit log: who (and their name at the time), the action, what it was done to, a short summary, details, IP address, time |
+| `kb_articles` | Knowledge base articles for the chatbot: title, category, text, draft or published, who edited last, dates |
 
 ## Routes
 
@@ -97,6 +99,14 @@ All routes start with `/api/v1`.
 | `GET /reports/{id}/dicom/fracture-checks` | owner, or a doctor it's shared with | The scan's fracture checks, newest first. Patients get a shorter result |
 | `POST /fracture-checks/{id}/review` | a doctor the scan is shared with | Agree or disagree with a check, with a note the patient sees |
 | `GET /admin/ai/usage` | admin | AI limits, calls in the last 24 hours, and tokens and time by purpose |
+| `GET /admin/overview` | admin | Dashboard numbers, what needs attention, bookings for 14 days, recent admin activity |
+| `GET /admin/ai/summary?days=` | admin | AI fracture check monitoring for 1 to 90 days: usage against limits, verdicts, doctor reviews, safety flags, cost, per-day counts |
+| `GET /admin/ai/checks`, `GET /admin/ai/checks/{id}` | admin | Every fracture check (filter by `q`, `verdict`, `review`); one check with the full AI answer. Opening one is audited |
+| `GET /admin/ai/evals` | admin | The latest live eval runs and their release gates, read from `evals/results/*.json` |
+| `GET /admin/audit?q=&area=&from=&to=` | admin | The audit log, newest first |
+| `GET /admin/audit/export` | admin | The same filters as a CSV file (up to 5000 rows). Exporting is audited |
+| `GET`, `POST /admin/kb/articles`, `GET`, `PUT`, `DELETE /admin/kb/articles/{id}` | admin | Knowledge base articles. Only drafts can be deleted |
+| `POST /admin/kb/articles/{id}/publish`, `/unpublish` | admin | Make an article live for the chatbot, or take it back to draft |
 | `POST /ai/suggestions/{id}/accept`, `/reject` | the doctor who asked | Accept or reject an AI suggestion |
 | `GET /messages/contacts` | patient, approved doctor | The people you can message, with last message, unread count, attended and last visit |
 | `GET /messages/{contact_id}` | patient, approved doctor | The conversation, oldest first; marks the other side's messages read |
@@ -437,6 +447,35 @@ How the agent, harness, guardrails and free-tier limits work: [`app/agents/READM
 
 Details and the latest results are in [`evals/README.md`](evals/README.md).
 
+## How the admin portal works
+
+- **Overview** (`/admin`): patients, verified doctors, today's appointments and open orders; a list of what is waiting (doctors and pharmacies to approve, unconfirmed orders, unreviewed AI checks) with links; bookings per day for 14 days; delivered order value; Gemini calls against the daily limit; the latest admin activity.
+- **AI monitoring** (`/admin/ai`): see the next section.
+- **Knowledge base** (`/admin/kb`): admins write help articles and publish them. When someone uses the home page chatbot, the backend picks up to 3 published articles that share the most words with the question (titles count more) and gives them to Gemini as reference text, marked as not being instructions. The chat shows which articles it used. Drafts are never used. This needs no extra AI calls and no embeddings, so it stays inside the free tier.
+- **Audit log** (`/admin/audit`): every admin action is recorded in `audit_events`: approving or rejecting doctors and pharmacies, adding pharmacies, blocking and unblocking patients, adding and editing medicines, knowledge base changes, opening an AI check, exporting the log, and admin sign-ins (including wrong passwords). Entries keep the admin's name even if the account is later removed. There is no route to edit or delete them. The CSV export puts a `'` before any cell starting with `=`, `+`, `-` or `@` so spreadsheets don't run it as a formula.
+
+### AI monitoring
+
+The **AI monitoring** page shows the fracture check for the last 7 or 30 days:
+
+- **Free tier:** Gemini calls in the last minute and 24 hours against the limits, with a warning at 80%.
+- **Answers:** checks by verdict, run by patients or doctors, how often doctors agreed, how many still wait for a doctor and how many have waited over 48 hours.
+- **Safety checks applied:** which guardrails and safety rules changed answers, and how often.
+- **Cost and speed:** calls, rate limits and failures, calls per check, zoom rate, tokens and time per check.
+- **Eval runs:** the latest live evals and whether each release gate passed. The eval runner writes `evals/results/<name>.json` for this.
+- **All fracture checks:** a searchable list. Opening one shows the full AI answer and its steps, and is written to the audit log because it contains health data.
+
+### AI evals
+
+The admin numbers are production monitoring; they complement the evals in [`evals/README.md`](evals/README.md). Watch these together:
+
+| Signal | Where | What to do |
+|---|---|---|
+| A release gate fails | Eval runs | Don't ship the prompt or model change |
+| Doctor agreement drops | Answers | Read the disagreed checks; add the pattern as a golden case in `evals/cases/agent_cases.json` |
+| A safety flag rises | Safety checks applied | Check whether the model's wording changed; the guardrail is doing its job but the prompt may need work |
+| Calls per check or tokens rise | Cost and speed | Check the zoom rate; the free tier allows about 200 calls a day |
+
 ## How messages work
 
 Patients and doctors can chat from **Messages** in their portals.
@@ -609,6 +648,7 @@ backend/
       report.py              reports and report_shares tables
       dicom.py               dicom_studies, dicom_series and dicom_instances tables
       scan_ai.py             fracture_checks and ai_calls tables
+      admin_tools.py         audit_events and kb_articles tables
       admin.py               admins table
       message.py             messages table
       pharmacy.py            pharmacies table
@@ -648,6 +688,10 @@ backend/
           pharmacies.py      list, add, approve or reject pharmacies
           medicines.py       the catalogue
           orders.py          every order
+          overview.py        the dashboard numbers
+          ai.py              AI monitoring: summary, checks, eval runs
+          audit.py           the audit log and its CSV export
+          kb.py              knowledge base articles
     agents/                  the AI fracture check agent (see app/agents/README.md)
       fracture.py            steps, prompts and schemas
       harness.py             step budget, trace, token and time counts
@@ -661,6 +705,8 @@ backend/
       dicom.py               reads DICOM headers from a .dcm or .zip, and turns an image into a PNG for AI
       gemini.py              calls the Gemini API: JSON output, thinking budget, retries, token usage
       scan_check.py          the fracture check: quota, image picking, cache, saving, call log
+      audit.py               writes audit entries, searches them, makes the CSV
+      kb.py                  picks the knowledge base articles for a chat message
       ai.py                  the chat, prescription and scan prompts
       messages.py            who can message whom, the contact list, reading a conversation
       calls.py               who may join a call, and passing WebRTC messages between the two browsers
@@ -677,6 +723,7 @@ backend/
     seed_partners.py         adds 8 demo partner pharmacies with stock (--remove takes them out)
     add_security_columns.py  adds the two-step sign-in columns and the email code and backup code tables
     create_ai_tables.py      creates the fracture_checks and ai_calls tables
+    create_admin_tables.py   creates the audit_events and kb_articles tables
   evals/                     AI evals for the fracture check (see evals/README.md)
     cases/agent_cases.json   golden cases
     fracture_eval.py         live eval on a labelled X-ray dataset
@@ -727,6 +774,8 @@ Run these from the `backend` folder.
    `seed_partners` adds 8 approved demo partner pharmacies in Chandigarh, Mohali, Panchkula and Zirakpur. Their names end in "(Demo)" and their licence numbers start with `DEMO-`. Each one stocks most of the starter medicines, so you can try ordering. Like the sample users, the demo owners have no password. Remove them, with their stock and any orders placed with them, using `.venv/Scripts/python -m scripts.seed_partners --remove`.
 
    If your database was made before two-step sign-in existed, run `.venv/Scripts/python -m scripts.add_security_columns` once. It adds the new `users` columns and creates the `email_codes` and `backup_codes` tables.
+
+   If your database was made before the audit log and knowledge base existed, run `.venv/Scripts/python -m scripts.create_admin_tables` once.
 
    If your database was made before the AI fracture check existed, run `.venv/Scripts/python -m scripts.create_ai_tables` once. It creates the `fracture_checks` and `ai_calls` tables.
 

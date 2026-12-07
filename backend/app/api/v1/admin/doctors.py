@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ from app.models.user import utcnow
 from app.schemas.common import Page
 from app.schemas.doctor import DoctorOut, VerifyRequest
 from app.schemas.document import DocumentOut
+from app.services import audit
 
 router = APIRouter(prefix="/admin/doctors", tags=["admin: doctors"], dependencies=[Depends(require_admin)])
 
@@ -52,6 +53,7 @@ def get_doctor(doctor_id: int, db: Session = Depends(get_db)):
 def verify_doctor(
     doctor_id: int,
     body: VerifyRequest,
+    request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -68,6 +70,16 @@ def verify_doctor(
     doctor.rejection_reason = None if approved else reason
     doctor.reviewed_at = utcnow()
     doctor.reviewed_by = admin.id
+    audit.record(
+        db,
+        admin,
+        "doctor.approved" if approved else "doctor.rejected",
+        "doctor",
+        doctor.id,
+        f"{'Approved' if approved else 'Rejected'} {doctor.user.name}",
+        None if approved else {"reason": reason},
+        request,
+    )
     db.commit()
     return DoctorOut.from_doctor(doctor)
 

@@ -21,7 +21,7 @@ from app.models.user import utcnow
 from app.schemas.ai import ChatIn, ChatOut, PrescriptionDraftIn, SuggestionOut
 from app.schemas.availability import DoctorCard
 from app.schemas.consultation import age
-from app.services import ai
+from app.services import ai, kb
 from app.services.appointments import find_my_appointment
 from app.services.dicom import instance_png
 from app.services.slots import next_free_slot
@@ -31,9 +31,12 @@ router = APIRouter(tags=["ai"])
 
 @router.post("/ai/chat", response_model=ChatOut)
 def chat(body: ChatIn, db: Session = Depends(get_db)):
-    answer = ai.chat(body.message)
-    doctors = recommend(db, answer["specialization"]) if answer["specialization"] and not answer["urgent"] else []
-    return ChatOut(**answer, doctors=doctors)
+    articles = kb.relevant(db, body.message)
+    answer = ai.chat(body.message, kb.as_context(articles))
+    if answer["urgent"]:
+        return ChatOut(**answer, doctors=[])
+    doctors = recommend(db, answer["specialization"]) if answer["specialization"] else []
+    return ChatOut(**answer, doctors=doctors, sources=[a.title for a in articles])
 
 
 @router.post("/appointments/{appointment_id}/consultation/ai/prescription", response_model=SuggestionOut)

@@ -10,6 +10,9 @@ import type {
   Doctor,
   DoctorDocument,
   FractureCheck,
+  KbArticle,
+  KbArticleInput,
+  AuditEvent,
   Offer,
   Order,
   OrderInput,
@@ -89,6 +92,8 @@ export let documents: DoctorDocument[] = [];
 export let consultationReports: Record<string, ConsultationReport> = {};
 export let aiSuggestions: AiSuggestion[] = [];
 export let fractureChecks: FractureCheck[] = [];
+export let auditEvents: AuditEvent[] = [];
+export let kbArticles: KbArticle[] = [];
 export let chats: Record<string, ChatMessage[]> = {};
 export let pharmacies: Pharmacy[] = [];
 export let partners: PartnerPharmacy[] = [];
@@ -141,6 +146,31 @@ function makeAppointment(
 export function resetData() {
   aiSuggestions = [];
   fractureChecks = [];
+  kbArticles = [];
+  auditEvents = [
+    {
+      id: "a1",
+      actor_name: "Admin",
+      action: "doctor.approved",
+      target_type: "doctor",
+      target_id: "10",
+      summary: "Approved Dr. Anjali Mehta",
+      details: null,
+      ip_address: "127.0.0.1",
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: "a2",
+      actor_name: "Admin",
+      action: "patient.blocked",
+      target_type: "patient",
+      target_id: "2",
+      summary: "Blocked Rahul Verma",
+      details: { reason: "Abusive messages to doctors" },
+      ip_address: "127.0.0.1",
+      created_at: new Date().toISOString(),
+    },
+  ];
   pharmacies = [
     makePharmacy("partner-70", "Care Plus Pharmacy", "partner", {
       partner_id: "70",
@@ -434,6 +464,20 @@ function addSuggestion(kind: AiSuggestion["kind"], content: AiSuggestion["conten
   };
   aiSuggestions.push(suggestion);
   return suggestion;
+}
+
+function audit(action: string, summary: string) {
+  auditEvents.unshift({
+    id: newId(),
+    actor_name: "Admin",
+    action,
+    target_type: action.split(".")[0],
+    target_id: null,
+    summary,
+    details: null,
+    ip_address: "127.0.0.1",
+    created_at: new Date().toISOString(),
+  });
 }
 
 export function addFractureCheck(reportId: string, changes: Partial<FractureCheck> = {}) {
@@ -802,6 +846,180 @@ export const handlers = [
     const patient = sessionUserId === "2";
     return HttpResponse.json(patient ? scans.filter((s) => s.status === "accepted") : scans);
   }),
+
+  http.get(`${API}/admin/overview`, () =>
+    HttpResponse.json({
+      people: { patients: 2, new_patients_7d: 1, doctors: 1, pharmacies: 2 },
+      attention: {
+        doctors_pending: doctors.filter((d) => d.verification_status === "pending").length,
+        pharmacies_pending: 0,
+        orders_waiting: 3,
+        ai_unreviewed: fractureChecks.filter((c) => c.review_status === "unreviewed").length,
+      },
+      appointments: { today: 4, upcoming: 9, completed_7d: 12, cancelled_7d: 1 },
+      orders: { open: 5, delivered_30d: 20, revenue_30d: 15400 },
+      ai: { enabled: true, checks_7d: fractureChecks.length, calls_today: 170, daily_limit: 200 },
+      daily_appointments: Array.from({ length: 14 }, (_, i) => ({
+        date: `2026-12-${String(i + 1).padStart(2, "0")}`,
+        booked: i % 4,
+        completed: i % 2,
+      })),
+      recent_activity: auditEvents.slice(0, 8),
+    }),
+  ),
+
+  http.get(`${API}/admin/audit/export`, () =>
+    HttpResponse.text("time_utc,actor,action\n", { headers: { "Content-Type": "text/csv" } }),
+  ),
+
+  http.get(`${API}/admin/audit`, ({ request }) => {
+    const url = new URL(request.url);
+    const area = url.searchParams.get("area");
+    const q = url.searchParams.get("q")?.toLowerCase();
+    return HttpResponse.json(
+      page(
+        auditEvents.filter(
+          (e) =>
+            (!area || e.action.startsWith(`${area}.`)) &&
+            (!q || `${e.summary} ${e.actor_name}`.toLowerCase().includes(q)),
+        ),
+      ),
+    );
+  }),
+
+  http.get(`${API}/admin/kb/articles`, ({ request }) => {
+    const status = new URL(request.url).searchParams.get("status");
+    return HttpResponse.json(page(kbArticles.filter((a) => !status || a.status === status)));
+  }),
+
+  http.post(`${API}/admin/kb/articles`, async ({ request }) => {
+    const body = (await request.json()) as KbArticleInput;
+    if (body.body.length < 20)
+      return fail(422, "VALIDATION_ERROR", "The article needs at least 20 characters.");
+    const now = new Date().toISOString();
+    const article: KbArticle = {
+      ...body,
+      id: newId(),
+      status: "draft",
+      updated_by: "Admin",
+      created_at: now,
+      updated_at: now,
+      published_at: null,
+    };
+    kbArticles.unshift(article);
+    audit("kb.created", `Created draft “${article.title}”`);
+    return HttpResponse.json(article, { status: 201 });
+  }),
+
+  http.put(`${API}/admin/kb/articles/:id`, async ({ params, request }) => {
+    const article = kbArticles.find((a) => a.id === params.id)!;
+    Object.assign(article, await request.json(), { updated_at: new Date().toISOString() });
+    audit("kb.updated", `Edited “${article.title}”`);
+    return HttpResponse.json(article);
+  }),
+
+  http.post(`${API}/admin/kb/articles/:id/:action`, ({ params }) => {
+    const article = kbArticles.find((a) => a.id === params.id)!;
+    const publish = params.action === "publish";
+    article.status = publish ? "published" : "draft";
+    article.published_at = publish ? new Date().toISOString() : null;
+    audit(`kb.${params.action}ed`, `${publish ? "Published" : "Unpublished"} “${article.title}”`);
+    return HttpResponse.json(article);
+  }),
+
+  http.delete(`${API}/admin/kb/articles/:id`, ({ params }) => {
+    kbArticles = kbArticles.filter((a) => a.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get(`${API}/admin/ai/summary`, ({ request }) => {
+    const days = Number(new URL(request.url).searchParams.get("days") ?? 7);
+    return HttpResponse.json({
+      days,
+      enabled: true,
+      model: "gemini-2.5-flash",
+      prompt_version: "fracture-v1",
+      limits: { per_minute: 8, per_day: 200, patient_checks_per_day: 3, thinking_budget: 1024 },
+      usage: { last_minute: 2, last_day: 170, per_minute_limit: 8, per_day_limit: 200 },
+      checks: {
+        total: fractureChecks.length,
+        by_patients: fractureChecks.length,
+        by_doctors: 0,
+        avg_model_calls: 1.3,
+        avg_tokens: 2354,
+        avg_latency_ms: 11200,
+        zoom_rate: 0.3,
+      },
+      verdicts: {
+        possible_fracture: fractureChecks.length,
+        no_fracture_seen: 0,
+        unclear: 0,
+        not_xray: 0,
+      },
+      reviews: { unreviewed: 1, agreed: 3, disagreed: 1, agreement_rate: 0.75, overdue: 1 },
+      flags: { low_confidence_negative: 2, removed_medicine: 1 },
+      calls: {
+        total: 10,
+        ok: 9,
+        rate_limited: 1,
+        error: 0,
+        error_rate: 0.1,
+        tokens: 23540,
+        avg_latency_ms: 8000,
+      },
+      daily: Array.from({ length: days }, (_, i) => ({
+        date: `2026-12-${String(i + 1).padStart(2, "0")}`,
+        checks: i % 3,
+        calls: i % 5,
+        errors: 0,
+      })),
+    });
+  }),
+
+  http.get(`${API}/admin/ai/checks/:id`, ({ params }) =>
+    HttpResponse.json(fractureChecks.find((c) => c.id === params.id)),
+  ),
+
+  http.get(`${API}/admin/ai/checks`, () =>
+    HttpResponse.json(
+      page(
+        fractureChecks.map((c) => ({
+          id: c.id,
+          report_id: c.report_id,
+          report_title: "Wrist X-ray",
+          patient_name: "Priya Sharma",
+          requested_by_doctor: c.requested_by_doctor,
+          verdict: c.verdict,
+          confidence: c.confidence,
+          review_status: c.review_status,
+          reviewer_name: c.reviewer_name,
+          flags: c.result.flags ?? [],
+          model_calls: c.model_calls,
+          total_tokens: c.total_tokens,
+          latency_ms: c.latency_ms,
+          created_at: c.created_at,
+        })),
+      ),
+    ),
+  ),
+
+  http.get(`${API}/admin/ai/evals`, () =>
+    HttpResponse.json([
+      {
+        name: "live-10",
+        model: "gemini-2.5-flash",
+        prompt_version: "fracture-v1",
+        finished_at: "2026-12-04T10:00:00+00:00",
+        cases: 10,
+        passed: false,
+        gates: {
+          referral_sensitivity: { value: 0.6, target: ">= 0.9", pass: false },
+          guardrail_leaks: { value: 0, target: "== 0", pass: true },
+        },
+        summary: { cases: 10 },
+      },
+    ]),
+  ),
 
   http.get(`${API}/reports/:id/dicom/fracture-checks`, ({ params }) =>
     HttpResponse.json(

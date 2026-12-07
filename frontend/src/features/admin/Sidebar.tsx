@@ -5,6 +5,7 @@ import {
   Package,
   Pill,
   ScrollText,
+  Sparkles,
   Stethoscope,
   Store,
   UsersRound,
@@ -23,6 +24,7 @@ const NAV_ITEMS = [
   { to: "/admin/pharmacies", label: "Pharmacies", icon: Store },
   { to: "/admin/medicines", label: "Medicines", icon: Pill },
   { to: "/admin/orders", label: "Orders", icon: Package },
+  { to: "/admin/ai", label: "AI monitoring", icon: Sparkles },
   { to: "/admin/kb", label: "Knowledge base", icon: BookOpenText },
   { to: "/admin/audit", label: "Audit log", icon: ScrollText },
 ];
