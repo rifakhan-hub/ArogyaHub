@@ -1,6 +1,6 @@
 # AarogyaHub database diagram
 
-All 23 tables and how they connect. GitHub and VS Code (with a Mermaid extension) draw this as a picture.
+All 29 tables and how they connect. GitHub and VS Code (with a Mermaid extension) draw this as a picture.
 
 ```mermaid
 erDiagram
