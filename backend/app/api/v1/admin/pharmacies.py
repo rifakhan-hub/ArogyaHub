@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -6,11 +6,12 @@ from app.api.v1.auth import new_user, save
 from app.core.deps import get_db, require_admin
 from app.core.errors import AppError
 from app.db.pagination import paginate
-from app.models import Pharmacy, Role, VerificationStatus
+from app.models import Pharmacy, Role, User, VerificationStatus
 from app.models.user import utcnow
 from app.schemas.common import Page
 from app.schemas.doctor import VerifyRequest
 from app.schemas.pharmacy import PartnerOut, PharmacyRegisterRequest
+from app.services import audit
 
 router = APIRouter(prefix="/admin/pharmacies", tags=["admin: pharmacies"], dependencies=[Depends(require_admin)])
 
@@ -43,7 +44,12 @@ def list_pharmacies(
 
 
 @router.post("", response_model=PartnerOut, status_code=201)
-def add_pharmacy(body: PharmacyRegisterRequest, db: Session = Depends(get_db)):
+def add_pharmacy(
+    body: PharmacyRegisterRequest,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
     user = new_user(db, body, Role.PHARMACY)
     if db.scalar(select(Pharmacy.id).where(Pharmacy.drug_licence_number == body.drug_licence_number)):
         raise AppError(409, "LICENCE_TAKEN", "Another pharmacy has already registered this drug licence number.")
@@ -56,11 +62,21 @@ def add_pharmacy(body: PharmacyRegisterRequest, db: Session = Depends(get_db)):
     )
     db.add(pharmacy)
     save(db)
+    audit.record(
+        db, admin, "pharmacy.added", "pharmacy", pharmacy.id, f"Added partner pharmacy {pharmacy.name}", None, request
+    )
+    db.commit()
     return PartnerOut.build(pharmacy)
 
 
 @router.post("/{pharmacy_id}/verify", response_model=PartnerOut)
-def verify_pharmacy(pharmacy_id: int, body: VerifyRequest, db: Session = Depends(get_db)):
+def verify_pharmacy(
+    pharmacy_id: int,
+    body: VerifyRequest,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
     pharmacy = db.get(Pharmacy, pharmacy_id)
     if not pharmacy:
         raise AppError(404, "NOT_FOUND", "We could not find that pharmacy.")
@@ -75,5 +91,15 @@ def verify_pharmacy(pharmacy_id: int, body: VerifyRequest, db: Session = Depends
     pharmacy.verification_status = VerificationStatus.VERIFIED if approved else VerificationStatus.REJECTED
     pharmacy.rejection_reason = None if approved else reason
     pharmacy.reviewed_at = utcnow()
+    audit.record(
+        db,
+        admin,
+        "pharmacy.approved" if approved else "pharmacy.rejected",
+        "pharmacy",
+        pharmacy.id,
+        f"{'Approved' if approved else 'Rejected'} {pharmacy.name}",
+        None if approved else {"reason": reason},
+        request,
+    )
     db.commit()
     return PartnerOut.build(pharmacy)

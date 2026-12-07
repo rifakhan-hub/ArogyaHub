@@ -104,10 +104,11 @@ def is_emergency(message: str) -> bool:
     return any(re.search(rf"(^|[^a-z]){re.escape(word)}", text) for word in EMERGENCY_WORDS)
 
 
-def chat(message: str) -> dict:
+def chat(message: str, context: str = "") -> dict:
     if is_emergency(message):
         return {"reply": URGENT_REPLY, "urgent": True, "specialization": None}
-    answer = gemini.generate_json(CHAT_SYSTEM, message, CHAT_SCHEMA)
+    prompt = f"{context}\n\nPatient message:\n{message}" if context else message
+    answer = gemini.generate_json(CHAT_SYSTEM, prompt, CHAT_SCHEMA)
     specialization = answer.get("specialization")
     return {
         "reply": str(answer.get("reply", "")).strip() or "Could you tell me a little more?",

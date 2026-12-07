@@ -1,4 +1,5 @@
 from app.models.admin import Admin
+from app.models.admin_tools import ArticleStatus, AuditEvent, KbArticle
 from app.models.ai import AiSuggestion, SuggestionKind, SuggestionStatus
 from app.models.appointment import ACTIVE_STATUSES, Appointment, AppointmentStatus
 from app.models.availability import Availability
@@ -20,6 +21,8 @@ __all__ = [
     "Admin",
     "AiCall",
     "AiSuggestion",
+    "ArticleStatus",
+    "AuditEvent",
     "Appointment",
     "AppointmentStatus",
     "Availability",
@@ -35,6 +38,7 @@ __all__ = [
     "DocumentType",
     "EmailCode",
     "FractureCheck",
+    "KbArticle",
     "Medicine",
     "Message",
     "Order",

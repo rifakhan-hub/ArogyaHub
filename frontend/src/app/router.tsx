@@ -1,7 +1,6 @@
 import { Navigate, type RouteObject } from "react-router";
 import { Spinner } from "@/components/ui/Spinner";
 import { AdminLayout } from "@/features/admin/AdminLayout";
-import { EmptyPage } from "@/features/admin/EmptyPage";
 import { LogoutPage } from "@/features/auth/LogoutPage";
 import { DoctorLayout } from "@/features/doctor/DoctorLayout";
 import { Forbidden, NotFound, RouteError } from "@/features/errors/ErrorPages";
@@ -34,7 +33,7 @@ export const routes: RouteObject[] = [
           </RequireRole>
         ),
         children: [
-          { index: true, element: <EmptyPage title="Overview" /> },
+          { index: true, lazy: page(() => import("@/features/admin/overview/OverviewPage")) },
           { path: "doctors", lazy: page(() => import("@/features/admin/doctors/DoctorsPage")) },
           { path: "patients", lazy: page(() => import("@/features/admin/patients/PatientsPage")) },
           {
@@ -50,8 +49,9 @@ export const routes: RouteObject[] = [
             lazy: page(() => import("@/features/admin/medicines/MedicinesPage")),
           },
           { path: "orders", lazy: page(() => import("@/features/admin/orders/OrdersPage")) },
-          { path: "kb", element: <EmptyPage title="Knowledge base" /> },
-          { path: "audit", element: <EmptyPage title="Audit log" /> },
+          { path: "ai", lazy: page(() => import("@/features/admin/ai/AiMonitoringPage")) },
+          { path: "kb", lazy: page(() => import("@/features/admin/kb/KnowledgeBasePage")) },
+          { path: "audit", lazy: page(() => import("@/features/admin/audit/AuditPage")) },
           { path: "*", element: <NotFound /> },
         ],
       },

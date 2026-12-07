@@ -252,6 +252,7 @@ export interface ChatReply {
   urgent: boolean;
   specialization: string | null;
   doctors: DoctorCard[];
+  sources?: string[];
 }
 
 export interface PrescriptionDraft {
@@ -554,4 +555,128 @@ export interface PaymentResult {
   razorpay_order_id: string;
   razorpay_payment_id: string;
   razorpay_signature: string;
+}
+
+export interface AuditEvent {
+  id: string;
+  actor_name: string;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  summary: string;
+  details: Record<string, unknown> | null;
+  ip_address: string | null;
+  created_at: string;
+}
+
+export type ArticleCategory =
+  "booking" | "payments" | "reports" | "video" | "pharmacy" | "account" | "ai" | "health";
+
+export interface KbArticle {
+  id: string;
+  title: string;
+  category: ArticleCategory;
+  body: string;
+  status: "draft" | "published";
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+  published_at: string | null;
+}
+
+export interface KbArticleInput {
+  title: string;
+  category: ArticleCategory;
+  body: string;
+}
+
+export interface AiCheckRow {
+  id: string;
+  report_id: string;
+  report_title: string;
+  patient_name: string;
+  requested_by_doctor: boolean;
+  verdict: FractureVerdict;
+  confidence: "low" | "medium" | "high";
+  review_status: FractureCheck["review_status"];
+  reviewer_name: string | null;
+  flags: string[];
+  model_calls: number;
+  total_tokens: number;
+  latency_ms: number;
+  created_at: string;
+}
+
+export interface AiSummary {
+  days: number;
+  enabled: boolean;
+  model: string;
+  prompt_version: string;
+  limits: {
+    per_minute: number;
+    per_day: number;
+    patient_checks_per_day: number;
+    thinking_budget: number;
+  };
+  usage: { last_minute: number; last_day: number; per_minute_limit: number; per_day_limit: number };
+  checks: {
+    total: number;
+    by_patients: number;
+    by_doctors: number;
+    avg_model_calls: number | null;
+    avg_tokens: number | null;
+    avg_latency_ms: number | null;
+    zoom_rate: number | null;
+  };
+  verdicts: Record<FractureVerdict, number>;
+  reviews: {
+    unreviewed: number;
+    agreed: number;
+    disagreed: number;
+    agreement_rate: number | null;
+    overdue: number;
+  };
+  flags: Record<string, number>;
+  calls: {
+    total: number;
+    ok: number;
+    rate_limited: number;
+    error: number;
+    error_rate: number | null;
+    tokens: number;
+    avg_latency_ms: number | null;
+  };
+  daily: { date: string; checks: number; calls: number; errors: number }[];
+}
+
+export interface EvalGate {
+  value: number | null;
+  target: string;
+  pass: boolean;
+}
+
+export interface EvalRun {
+  name: string;
+  model: string;
+  prompt_version: string;
+  finished_at: string;
+  cases: number;
+  passed: boolean;
+  gates: Record<string, EvalGate>;
+  summary: Record<string, number | null>;
+}
+
+export interface AdminOverview {
+  people: { patients: number; new_patients_7d: number; doctors: number; pharmacies: number };
+  attention: {
+    doctors_pending: number;
+    pharmacies_pending: number;
+    orders_waiting: number;
+    ai_unreviewed: number;
+  };
+  appointments: { today: number; upcoming: number; completed_7d: number; cancelled_7d: number };
+  orders: { open: number; delivered_30d: number; revenue_30d: number };
+  ai: { enabled: boolean; checks_7d: number; calls_today: number; daily_limit: number };
+  daily_appointments: { date: string; booked: number; completed: number }[];
+  recent_activity: AuditEvent[];
 }

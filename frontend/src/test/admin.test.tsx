@@ -108,15 +108,6 @@ describe("patient details", () => {
   });
 });
 
-describe("pages that are not built yet", () => {
-  it("shows an empty page", async () => {
-    signInAs("admin");
-    renderApp("/admin/audit");
-    expect(await screen.findByRole("heading", { name: "Audit log" })).toBeInTheDocument();
-    expect(screen.getByText("Nothing here yet")).toBeInTheDocument();
-  });
-});
-
 describe("appointments", () => {
   it("lists every appointment with a summary", async () => {
     signInAs("admin");

@@ -61,7 +61,7 @@ class FractureCheckOut(BaseModel):
             report_id=str(check.report_id),
             verdict=check.verdict,
             confidence=check.confidence,
-            result=check.result if viewer.role == Role.DOCTOR else patient_view(check.result),
+            result=patient_view(check.result) if viewer.role == Role.PATIENT else check.result,
             model=check.model,
             prompt_version=check.prompt_version,
             model_calls=check.model_calls,

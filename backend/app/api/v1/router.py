@@ -20,10 +20,14 @@ from app.api.v1 import (
     pharmacy_portal,
     reports,
 )
+from app.api.v1.admin import ai as admin_ai
 from app.api.v1.admin import appointments as admin_appointments
+from app.api.v1.admin import audit as admin_audit
 from app.api.v1.admin import doctors as admin_doctors
+from app.api.v1.admin import kb as admin_kb
 from app.api.v1.admin import medicines as admin_medicines
 from app.api.v1.admin import orders as admin_orders
+from app.api.v1.admin import overview as admin_overview
 from app.api.v1.admin import patients as admin_patients
 from app.api.v1.admin import pharmacies as admin_pharmacies
 
@@ -53,5 +57,9 @@ for module in (
     admin_pharmacies,
     admin_medicines,
     admin_orders,
+    admin_overview,
+    admin_audit,
+    admin_kb,
+    admin_ai,
 ):
     api_router.include_router(module.router)

@@ -90,6 +90,23 @@ Every screen follows the same pattern.
 2. Add a line to `app/router.tsx` and a link to `NAV_ITEMS` in `features/admin/Sidebar.tsx`.
 3. Add any new data types to `api/types.ts`, actions to `api/admin.ts`, and a fake endpoint in `mocks/handlers/`.
 
+## Admin portal
+
+| Page | File | What it shows |
+|---|---|---|
+| Overview | `features/admin/overview/OverviewPage.tsx` | Key numbers, what needs attention (with links), bookings per day, sales, AI usage, recent admin activity |
+| AI monitoring | `features/admin/ai/AiMonitoringPage.tsx` | Free-tier usage meters, checks per day, verdicts, safety flags, cost and speed, eval runs and gates, every fracture check with its full answer |
+| Knowledge base | `features/admin/kb/KnowledgeBasePage.tsx` | Write, edit, publish, unpublish and delete help articles. Published ones feed the home page chatbot, which shows "From our help articles: …" |
+| Audit log | `features/admin/audit/AuditPage.tsx` | Every admin action and sign-in, with search, area and date filters, a detail panel and CSV export |
+
+Charts (`components/ui/Charts.tsx`) are plain HTML and Tailwind with the theme colours: `ColumnChart` (one series, hover shows the value, each bar has screen-reader text), `BarList` (ranked bars) and `Meter` (a value against a limit, amber with "Near the limit" from 80%). No chart library is needed.
+
+Tests are in `src/test/admin-tools.test.tsx`, with fake endpoints in `src/test/server.ts`.
+
+### AI evals
+
+The AI monitoring page is where the evals and production meet: it lists each live eval run with every release gate marked pass or fail, next to live signals such as how often doctors agree with the AI and which safety checks fire. How the evals work is in `backend/evals/README.md`.
+
 ## AI fracture check
 
 `features/portal/FractureCheckSection.tsx` sits in the **Scan details** panel (`ScanPanel.tsx`) for patients and doctors.
